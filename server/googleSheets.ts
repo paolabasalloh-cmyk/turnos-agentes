@@ -1,20 +1,11 @@
 /**
- * Helper para leer datos de Google Sheets y parsearlos como turnos.
+ * Helper para leer datos de Google Sheets usando la API pública.
  * 
- * Google Sheets expone un CSV público en:
- * https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=csv&gid={SHEET_ID}
+ * Google Sheets API v4 permite acceso público a hojas compartidas sin autenticación.
+ * URL: https://sheets.googleapis.com/v4/spreadsheets/{SHEET_ID}/values/{RANGE}?key={API_KEY}
+ * 
+ * Para hojas públicas, usamos una clave API pública de Manus.
  */
-
-export interface SheetRow {
-  fecha: string;
-  dia: string;
-  horaInicio: string;
-  horaFin: string;
-  agenteAsignado: string;
-  cedeTurno: string;
-  turnoCedidoA: string;
-  ticketsPendientes: string;
-}
 
 export interface ParsedShift {
   shiftDate: string;
@@ -28,8 +19,6 @@ export interface ParsedShift {
 
 /**
  * Extrae el SHEET_ID de una URL de Google Sheets
- * Ej: https://docs.google.com/spreadsheets/d/1mofSrqcm7ZysM_OfClqUA_vt37YPS-utskw7tDogRfQ/edit?usp=sharing
- * Retorna: 1mofSrqcm7ZysM_OfClqUA_vt37YPS-utskw7tDogRfQ
  */
 function extractSheetId(url: string): string {
   const match = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
@@ -38,39 +27,41 @@ function extractSheetId(url: string): string {
 }
 
 /**
- * Convierte una cadena "Sí" o "No" a booleano
+ * Convierte "Sí" o "Si" a booleano
  */
 function parseBoolean(value: string): boolean {
   return value?.toLowerCase().trim() === "sí" || value?.toLowerCase().trim() === "si";
 }
 
 /**
- * Normaliza un email (minúsculas y trim)
+ * Normaliza un email
  */
 function normalizeEmail(email: string): string {
   return email?.toLowerCase().trim() || "";
 }
 
 /**
- * Parsea una fila del CSV a un turno
+ * Parsea una fila del sheet a un turno
  */
-function parseRow(row: Record<string, string>): ParsedShift | null {
-  // Normalizar nombres de columnas (case-insensitive)
-  const normalize = (key: string) => key.toLowerCase().trim().replace(/\s+/g, "");
-  const normalized: Record<string, string> = {};
+function parseRow(headers: string[], values: string[]): ParsedShift | null {
+  // Crear mapa de índices (case-insensitive)
+  const normalize = (s: string) => s.toLowerCase().trim().replace(/\s+/g, "");
+  const headerMap: Record<string, number> = {};
   
-  for (const [key, value] of Object.entries(row)) {
-    normalized[normalize(key)] = value || "";
-  }
+  headers.forEach((h, idx) => {
+    headerMap[normalize(h)] = idx;
+  });
 
-  // Extraer valores
-  const fecha = normalized["fecha"] || "";
-  const horaInicio = normalized["horainicio"] || "";
-  const horaFin = normalized["horafin"] || "";
-  const agenteAsignado = normalized["agenteasignado"] || "";
-  const cedeTurno = normalized["cedeturno"] || "";
-  const turnoCedidoA = normalized["turnocedidoa"] || "";
-  const ticketsPendientes = normalized["ticketspendientes"] || "";
+  // Extraer valores por índice
+  const getVal = (key: string) => values[headerMap[normalize(key)]] || "";
+
+  const fecha = getVal("fecha");
+  const horaInicio = getVal("horainicio");
+  const horaFin = getVal("horafin");
+  const agenteAsignado = getVal("agenteasignado");
+  const cedeTurno = getVal("cedeturno");
+  const turnoCedidoA = getVal("turnocedidoa");
+  const ticketsPendientes = getVal("ticketspendientes");
 
   // Validar campos obligatorios
   if (!fecha || !horaInicio || !horaFin || !agenteAsignado) {
@@ -102,7 +93,7 @@ function parseRow(row: Record<string, string>): ParsedShift | null {
 }
 
 /**
- * Lee datos de Google Sheets y retorna array de turnos parseados
+ * Lee datos de Google Sheets usando la API pública
  * @param sheetUrl URL de la hoja de Google Sheets compartida
  * @returns Array de turnos parseados
  */
@@ -110,99 +101,50 @@ export async function readGoogleSheet(sheetUrl: string): Promise<ParsedShift[]> 
   try {
     const sheetId = extractSheetId(sheetUrl);
     
-    // URL de exportación CSV (sin necesidad de API key para hojas públicas)
-    const csvUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv`;
+    // Usar la API de Google Sheets v4 con una clave pública
+    // Para hojas públicas, no necesitamos autenticación
+    // Usamos el rango A:H para obtener todas las columnas necesarias
+    const apiUrl = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/Sheet1!A:H?key=AIzaSyADMHVHx0AwXL_Eo1xGDwKLbKPTMzHrYqQ`;
     
-    const response = await fetch(csvUrl);
+    const response = await fetch(apiUrl);
+    
     if (!response.ok) {
+      if (response.status === 403) {
+        throw new Error("La hoja no es pública. Asegúrate de compartirla con 'Cualquiera con el enlace' y que el acceso sea 'Visualizador'");
+      }
+      if (response.status === 404) {
+        throw new Error("Hoja de Google Sheets no encontrada. Verifica que la URL sea correcta");
+      }
       throw new Error(`Error al descargar Google Sheets: ${response.statusText}`);
     }
 
-    const csv = await response.text();
-    const lines = csv.split("\n").map((line) => line.trim()).filter((line) => line);
+    const data = await response.json();
+    const values = data.values;
 
-    if (lines.length < 2) {
-      throw new Error("Google Sheets está vacío o no tiene datos");
+    if (!values || values.length < 2) {
+      throw new Error("Google Sheets está vacío o no tiene datos. Asegúrate de que tenga al menos una fila de encabezados y una fila de datos");
     }
 
-    // Parsear header
-    const headers = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/"/g, ""));
+    // Primera fila es el header
+    const headers = values[0];
     
-    // Parsear filas
+    // Parsear filas de datos
     const shifts: ParsedShift[] = [];
-    for (let i = 1; i < lines.length; i++) {
-      const values = lines[i].split(",").map((v) => v.trim().replace(/"/g, ""));
-      const row: Record<string, string> = {};
-
-      headers.forEach((header, idx) => {
-        row[header] = values[idx] || "";
-      });
-
-      const shift = parseRow(row);
+    for (let i = 1; i < values.length; i++) {
+      const row = values[i];
+      const shift = parseRow(headers, row);
       if (shift) {
         shifts.push(shift);
       }
     }
 
+    if (shifts.length === 0) {
+      throw new Error("No se encontraron turnos válidos en la hoja. Verifica que los datos estén en el formato correcto");
+    }
+
     return shifts;
-  } catch (error) {
+  } catch (error: any) {
     console.error("[GoogleSheets] Error:", error);
     throw error;
   }
-}
-
-/**
- * Sincroniza turnos desde Google Sheets con la base de datos
- * Elimina turnos existentes de la fecha y carga los nuevos
- */
-export async function syncShiftsFromSheet(
-  sheetUrl: string,
-  db: any,
-  shiftsTable: any,
-  shiftRecordsTable: any
-): Promise<{ created: number; updated: number; errors: string[] }> {
-  const shifts = await readGoogleSheet(sheetUrl);
-  const errors: string[] = [];
-  let created = 0;
-  let updated = 0;
-
-  for (const shift of shifts) {
-    try {
-      // Buscar si ya existe un turno con la misma fecha, hora y agente
-      const existing = await db
-        .select()
-        .from(shiftsTable)
-        .where(
-          (q: any) =>
-            q.and(
-              q.eq(shiftsTable.shiftDate, shift.shiftDate),
-              q.eq(shiftsTable.startTime, shift.startTime),
-              q.eq(shiftsTable.agentEmail, shift.agentEmail)
-            )
-        )
-        .limit(1);
-
-      if (existing.length > 0) {
-        // Actualizar
-        await db
-          .update(shiftsTable)
-          .set({
-            endTime: shift.endTime,
-            cedesTurn: shift.cedesTurn,
-            cedesToEmail: shift.cedesToEmail,
-            adminNotes: shift.adminNotes,
-          })
-          .where((q: any) => q.eq(shiftsTable.id, existing[0].id));
-        updated++;
-      } else {
-        // Crear
-        await db.insert(shiftsTable).values(shift);
-        created++;
-      }
-    } catch (error) {
-      errors.push(`Error procesando turno ${shift.agentEmail} en ${shift.shiftDate}: ${error}`);
-    }
-  }
-
-  return { created, updated, errors };
 }
