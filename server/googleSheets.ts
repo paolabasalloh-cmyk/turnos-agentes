@@ -56,7 +56,12 @@ function parseRow(headers: string[], values: any[]): ParsedShift | null {
   const ticketsPendientes = getVal("ticketspendientes");
 
   // Validar campos obligatorios
-  if (!fecha || !horaInicio || !horaFin || !agenteAsignado) {
+  if (!fecha || !horaInicio || !horaFin) {
+    return null;
+  }
+  
+  // Si el agente es "Sin asignación" o está vacío, saltar esta fila
+  if (!agenteAsignado || agenteAsignado.toLowerCase().includes("sin asignación")) {
     return null;
   }
 
@@ -72,6 +77,12 @@ function parseRow(headers: string[], values: any[]): ParsedShift | null {
 
   const cedesShift = parseBoolean(cedeTurno);
   const cedesToEmail = cedesShift && turnoCedidoA ? normalizeEmail(turnoCedidoA) : null;
+  
+  // Validar que el email sea válido
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(agenteAsignado)) {
+    return null;
+  }
 
   return {
     shiftDate: fecha,
