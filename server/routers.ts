@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readGoogleSheet } from "./googleSheets";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
@@ -16,11 +17,9 @@ import {
   getShiftRecordsByShiftIds,
 } from "./db";
 
-// PIN de administrador simple (sin OAuth)
 const ADMIN_PIN = "admin2024";
 
 const shiftsRouter = router({
-  // ─── Admin: listar todos los turnos (con filtro opcional por fecha) ──────────
   list: publicProcedure
     .input(z.object({ date: z.string().optional(), pin: z.string() }))
     .query(async ({ input }) => {
@@ -36,7 +35,6 @@ const shiftsRouter = router({
       }));
     }),
 
-  // ─── Admin: crear turno ───────────────────────────────────────────────────────
   create: publicProcedure
     .input(
       z.object({
@@ -62,7 +60,6 @@ const shiftsRouter = router({
       return { success: true };
     }),
 
-  // ─── Admin: actualizar turno ──────────────────────────────────────────────────
   update: publicProcedure
     .input(
       z.object({
@@ -85,7 +82,6 @@ const shiftsRouter = router({
       return { success: true };
     }),
 
-  // ─── Admin: eliminar turno ────────────────────────────────────────────────────
   delete: publicProcedure
     .input(z.object({ pin: z.string(), id: z.number() }))
     .mutation(async ({ input }) => {
@@ -94,7 +90,6 @@ const shiftsRouter = router({
       return { success: true };
     }),
 
-  // ─── Agente: buscar turnos por correo ─────────────────────────────────────────
   byAgent: publicProcedure
     .input(z.object({ email: z.string().email() }))
     .query(async ({ input }) => {
@@ -107,7 +102,6 @@ const shiftsRouter = router({
       }));
     }),
 
-  // ─── Agente: marcar turno como activo ─────────────────────────────────────────
   markActive: publicProcedure
     .input(z.object({ shiftId: z.number(), agentEmail: z.string().email() }))
     .mutation(async ({ input }) => {
@@ -124,7 +118,6 @@ const shiftsRouter = router({
       return { success: true };
     }),
 
-  // ─── Agente: enviar reporte del turno (limpio + tickets pendientes) ───────────
   submitRecord: publicProcedure
     .input(
       z.object({
@@ -149,7 +142,6 @@ const shiftsRouter = router({
       return { success: true };
     }),
 
-  // ─── Obtener detalle de un turno con su registro ──────────────────────────────
   detail: publicProcedure
     .input(z.object({ shiftId: z.number() }))
     .query(async ({ input }) => {
@@ -157,6 +149,35 @@ const shiftsRouter = router({
       if (!shift) throw new Error("Turno no encontrado");
       const record = await getShiftRecord(input.shiftId);
       return { ...shift, record: record ?? null };
+    }),
+
+  syncFromGoogleSheets: publicProcedure
+    .input(
+      z.object({
+        pin: z.string(),
+        sheetUrl: z.string().url(),
+      })
+    )
+    .mutation(async ({ input }) => {
+      if (input.pin !== ADMIN_PIN) throw new Error("PIN incorrecto");
+      try {
+        const shifts = await readGoogleSheet(input.sheetUrl);
+        if (shifts.length === 0) throw new Error("No se encontraron turnos en la hoja");
+
+        let created = 0;
+        for (const shift of shifts) {
+          await createShift(shift);
+          created++;
+        }
+
+        return {
+          success: true,
+          message: `Se cargaron ${created} turno${created !== 1 ? "s" : ""} correctamente`,
+          count: created,
+        };
+      } catch (error: any) {
+        throw new Error(`Error sincronizando Google Sheets: ${error.message}`);
+      }
     }),
 });
 

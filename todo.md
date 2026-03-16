@@ -41,3 +41,10 @@
 - [x] Badges de estado con colores semánticos
 - [x] Animaciones suaves en transiciones (fadeInUp)
 - [x] Diseño responsive (mobile-first)
+
+
+## Integración Google Sheets
+- [x] Helper para leer y parsear datos de Google Sheets
+- [x] Procedimiento tRPC para sincronizar turnos desde Google Sheets
+- [x] Botón en panel admin para disparar sincronización manual
+- [x] Validación de datos y manejo de errores

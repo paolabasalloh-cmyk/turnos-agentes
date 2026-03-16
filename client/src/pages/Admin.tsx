@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, LogOut, Calendar, Clock, User, ChevronRight, ShieldCheck } from "lucide-react";
+import { Plus, Pencil, Trash2, LogOut, Calendar, Clock, User, ChevronRight, ShieldCheck, Download, Loader2 } from "lucide-react";
 import { useLocation } from "wouter";
 
 const ADMIN_PIN = "admin2024";
@@ -51,6 +51,8 @@ export default function Admin() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<ShiftFormData>(emptyForm);
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [showGoogleSheets, setShowGoogleSheets] = useState(false);
+  const [googleSheetsUrl, setGoogleSheetsUrl] = useState("");
 
   const utils = trpc.useUtils();
 
@@ -85,6 +87,16 @@ export default function Admin() {
       toast.success("Turno eliminado");
       utils.shifts.list.invalidate();
       setDeleteId(null);
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const syncGoogleSheetsMutation = trpc.shifts.syncFromGoogleSheets.useMutation({
+    onSuccess: (data) => {
+      toast.success(data.message);
+      utils.shifts.list.invalidate();
+      setShowGoogleSheets(false);
+      setGoogleSheetsUrl("");
     },
     onError: (e) => toast.error(e.message),
   });
@@ -238,6 +250,10 @@ export default function Admin() {
             <Button onClick={handleNewShift} className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2">
               <Plus className="w-4 h-4" />
               <span>Nuevo turno</span>
+            </Button>
+            <Button onClick={() => setShowGoogleSheets(true)} variant="outline" className="border-primary/30 text-primary hover:bg-primary/10 gap-2">
+              <Download className="w-4 h-4" />
+              <span className="hidden sm:inline">Google Sheets</span>
             </Button>
           </div>
         </div>
@@ -431,6 +447,56 @@ export default function Admin() {
       </Dialog>
 
       {/* Modal: Confirmar eliminación */}
+
+      {/* Modal: Sincronizar desde Google Sheets */}
+      <Dialog open={showGoogleSheets} onOpenChange={(v) => { setShowGoogleSheets(v); if (!v) setGoogleSheetsUrl(""); }}>
+        <DialogContent className="bg-card border-border text-foreground max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold">Cargar turnos desde Google Sheets</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 mt-4">
+            <div>
+              <Label className="text-muted-foreground text-xs uppercase tracking-wider mb-2 block">URL de Google Sheets *</Label>
+              <Input
+                placeholder="https://docs.google.com/spreadsheets/d/..."
+                value={googleSheetsUrl}
+                onChange={(e) => setGoogleSheetsUrl(e.target.value)}
+                className="bg-input border-border text-foreground placeholder:text-muted-foreground/50 text-sm"
+              />
+              <p className="text-xs text-muted-foreground mt-2">
+                Pega aquí el enlace de tu hoja de Google Sheets compartida. Debe tener las columnas: Fecha, Día, Hora Inicio, Hora Fin, Agente Asignado, Cede Turno, Turno Cedido A, Tickets Pendientes.
+              </p>
+            </div>
+            <div className="flex gap-3 pt-2">
+              <Button
+                variant="outline"
+                onClick={() => { setShowGoogleSheets(false); setGoogleSheetsUrl(""); }}
+                className="flex-1 border-border text-foreground hover:bg-secondary"
+              >
+                Cancelar
+              </Button>
+              <Button
+                onClick={() => {
+                  if (!googleSheetsUrl.trim()) {
+                    toast.error("Ingresa la URL de Google Sheets");
+                    return;
+                  }
+                  syncGoogleSheetsMutation.mutate({ pin: ADMIN_PIN, sheetUrl: googleSheetsUrl });
+                }}
+                disabled={syncGoogleSheetsMutation.isPending || !googleSheetsUrl.trim()}
+                className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90 font-semibold gap-2"
+              >
+                {syncGoogleSheetsMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Download className="w-4 h-4" />
+                )}
+                Cargar turnos
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
       <Dialog open={deleteId !== null} onOpenChange={(v) => !v && setDeleteId(null)}>
         <DialogContent className="bg-card border-border text-foreground max-w-sm">
           <DialogHeader>
@@ -456,3 +522,5 @@ export default function Admin() {
     </div>
   );
 }
+
+// Agregar modal de Google Sheets antes del cierre del componente
