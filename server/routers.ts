@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { readGoogleSheet } from "./googleSheets";
+import { parseCSVContent } from "./googleSheets";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
@@ -151,18 +151,18 @@ const shiftsRouter = router({
       return { ...shift, record: record ?? null };
     }),
 
-  syncFromGoogleSheets: publicProcedure
+  uploadCSV: publicProcedure
     .input(
       z.object({
         pin: z.string(),
-        sheetUrl: z.string().url(),
+        csvContent: z.string(),
       })
     )
     .mutation(async ({ input }) => {
       if (input.pin !== ADMIN_PIN) throw new Error("PIN incorrecto");
       try {
-        const shifts = await readGoogleSheet(input.sheetUrl);
-        if (shifts.length === 0) throw new Error("No se encontraron turnos en la hoja");
+        const shifts = await parseCSVContent(input.csvContent);
+        if (shifts.length === 0) throw new Error("No se encontraron turnos en el CSV");
 
         let created = 0;
         for (const shift of shifts) {
@@ -176,7 +176,7 @@ const shiftsRouter = router({
           count: created,
         };
       } catch (error: any) {
-        throw new Error(`Error sincronizando Google Sheets: ${error.message}`);
+        throw new Error(`Error cargando CSV: ${error.message}`);
       }
     }),
 });

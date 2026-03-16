@@ -1,10 +1,6 @@
 /**
- * Helper para leer datos de Google Sheets usando la API pública.
- * 
- * Google Sheets API v4 permite acceso público a hojas compartidas sin autenticación.
- * URL: https://sheets.googleapis.com/v4/spreadsheets/{SHEET_ID}/values/{RANGE}?key={API_KEY}
- * 
- * Para hojas públicas, usamos una clave API pública de Manus.
+ * Helper para parsear CSV pegado manualmente desde Google Sheets.
+ * El usuario copia el contenido de su hoja de Google Sheets y lo pega en un textarea.
  */
 
 export interface ParsedShift {
@@ -18,12 +14,38 @@ export interface ParsedShift {
 }
 
 /**
- * Extrae el SHEET_ID de una URL de Google Sheets
+ * Parsea CSV manualmente (simple pero funcional)
  */
-function extractSheetId(url: string): string {
-  const match = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-  if (!match) throw new Error("URL de Google Sheets inválida");
-  return match[1];
+function parseCSV(csv: string): string[][] {
+  const lines = csv.split("\n").map(line => line.trim()).filter(line => line);
+  return lines.map(line => {
+    // Manejo simple de comillas en CSV
+    const result: string[] = [];
+    let current = "";
+    let inQuotes = false;
+
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+      const nextChar = line[i + 1];
+
+      if (char === '"') {
+        if (inQuotes && nextChar === '"') {
+          current += '"';
+          i++; // Skip next quote
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (char === "," && !inQuotes) {
+        result.push(current.trim());
+        current = "";
+      } else {
+        current += char;
+      }
+    }
+
+    result.push(current.trim());
+    return result;
+  });
 }
 
 /**
@@ -93,45 +115,40 @@ function parseRow(headers: string[], values: string[]): ParsedShift | null {
 }
 
 /**
- * Lee datos de Google Sheets usando la API pública
- * @param sheetUrl URL de la hoja de Google Sheets compartida
+ * Parsea CSV pegado manualmente
+ * @param csvContent Contenido CSV pegado por el usuario
  * @returns Array de turnos parseados
  */
-export async function readGoogleSheet(sheetUrl: string): Promise<ParsedShift[]> {
+export async function parseCSVContent(csvContent: string): Promise<ParsedShift[]> {
   try {
-    const sheetId = extractSheetId(sheetUrl);
-    
-    // Usar la API de Google Sheets v4 con una clave pública
-    // Para hojas públicas, no necesitamos autenticación
-    // Usamos el rango A:H para obtener todas las columnas necesarias
-    const apiUrl = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/Sheet1!A:H?key=AIzaSyADMHVHx0AwXL_Eo1xGDwKLbKPTMzHrYqQ`;
-    
-    const response = await fetch(apiUrl);
-    
-    if (!response.ok) {
-      if (response.status === 403) {
-        throw new Error("La hoja no es pública. Asegúrate de compartirla con 'Cualquiera con el enlace' y que el acceso sea 'Visualizador'");
-      }
-      if (response.status === 404) {
-        throw new Error("Hoja de Google Sheets no encontrada. Verifica que la URL sea correcta");
-      }
-      throw new Error(`Error al descargar Google Sheets: ${response.statusText}`);
+    if (!csvContent || csvContent.trim().length === 0) {
+      throw new Error("El contenido CSV está vacío");
     }
 
-    const data = await response.json();
-    const values = data.values;
+    const rows = parseCSV(csvContent);
 
-    if (!values || values.length < 2) {
-      throw new Error("Google Sheets está vacío o no tiene datos. Asegúrate de que tenga al menos una fila de encabezados y una fila de datos");
+    if (rows.length < 2) {
+      throw new Error("El CSV debe tener al menos una fila de encabezados y una fila de datos");
     }
 
     // Primera fila es el header
-    const headers = values[0];
+    const headers = rows[0];
     
+    // Validar que tenga las columnas mínimas
+    const normalize = (s: string) => s.toLowerCase().trim().replace(/\s+/g, "");
+    const headerNormalized = headers.map(normalize);
+    const requiredColumns = ["fecha", "horainicio", "horafin", "agenteasignado"];
+    
+    for (const col of requiredColumns) {
+      if (!headerNormalized.includes(col)) {
+        throw new Error(`Falta la columna requerida: ${col}`);
+      }
+    }
+
     // Parsear filas de datos
     const shifts: ParsedShift[] = [];
-    for (let i = 1; i < values.length; i++) {
-      const row = values[i];
+    for (let i = 1; i < rows.length; i++) {
+      const row = rows[i];
       const shift = parseRow(headers, row);
       if (shift) {
         shifts.push(shift);
@@ -139,12 +156,12 @@ export async function readGoogleSheet(sheetUrl: string): Promise<ParsedShift[]> 
     }
 
     if (shifts.length === 0) {
-      throw new Error("No se encontraron turnos válidos en la hoja. Verifica que los datos estén en el formato correcto");
+      throw new Error("No se encontraron turnos válidos en el CSV. Verifica que los datos estén en el formato correcto");
     }
 
     return shifts;
   } catch (error: any) {
-    console.error("[GoogleSheets] Error:", error);
+    console.error("[CSV Parser] Error:", error);
     throw error;
   }
 }

@@ -91,14 +91,14 @@ export default function Admin() {
     onError: (e) => toast.error(e.message),
   });
 
-  const syncGoogleSheetsMutation = trpc.shifts.syncFromGoogleSheets.useMutation({
-    onSuccess: (data) => {
+  const uploadCSVMutation = trpc.shifts.uploadCSV.useMutation({
+    onSuccess: (data: any) => {
       toast.success(data.message);
       utils.shifts.list.invalidate();
       setShowGoogleSheets(false);
       setGoogleSheetsUrl("");
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e: any) => toast.error(e.message),
   });
 
   const handleLogin = () => {
@@ -452,19 +452,19 @@ export default function Admin() {
       <Dialog open={showGoogleSheets} onOpenChange={(v) => { setShowGoogleSheets(v); if (!v) setGoogleSheetsUrl(""); }}>
         <DialogContent className="bg-card border-border text-foreground max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold">Cargar turnos desde Google Sheets</DialogTitle>
+            <DialogTitle className="text-xl font-bold">Cargar turnos desde CSV</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 mt-4">
             <div>
-              <Label className="text-muted-foreground text-xs uppercase tracking-wider mb-2 block">URL de Google Sheets *</Label>
-              <Input
-                placeholder="https://docs.google.com/spreadsheets/d/..."
+              <Label className="text-muted-foreground text-xs uppercase tracking-wider mb-2 block">Contenido CSV *</Label>
+              <textarea
+                placeholder="Fecha,Día,Hora Inicio,Hora Fin,Agente Asignado,Cede Turno,Turno Cedido A,Tickets Pendientes\n2026-03-16,Lunes,09:00,10:00,agente@empresa.com,No,,"
                 value={googleSheetsUrl}
                 onChange={(e) => setGoogleSheetsUrl(e.target.value)}
-                className="bg-input border-border text-foreground placeholder:text-muted-foreground/50 text-sm"
+                className="bg-input border border-border text-foreground placeholder:text-muted-foreground/50 text-sm rounded-md p-3 w-full h-32 font-mono resize-none"
               />
               <p className="text-xs text-muted-foreground mt-2">
-                Pega aquí el enlace de tu hoja de Google Sheets compartida. Debe tener las columnas: Fecha, Día, Hora Inicio, Hora Fin, Agente Asignado, Cede Turno, Turno Cedido A, Tickets Pendientes.
+                Copia el contenido de tu Google Sheets (Ctrl+A, Ctrl+C) y pégalo aquí. Debe incluir: Fecha, Día, Hora Inicio, Hora Fin, Agente Asignado, Cede Turno, Turno Cedido A, Tickets Pendientes.
               </p>
             </div>
             <div className="flex gap-3 pt-2">
@@ -478,15 +478,15 @@ export default function Admin() {
               <Button
                 onClick={() => {
                   if (!googleSheetsUrl.trim()) {
-                    toast.error("Ingresa la URL de Google Sheets");
+                    toast.error("Pega el contenido CSV");
                     return;
                   }
-                  syncGoogleSheetsMutation.mutate({ pin: ADMIN_PIN, sheetUrl: googleSheetsUrl });
+                  uploadCSVMutation.mutate({ pin: ADMIN_PIN, csvContent: googleSheetsUrl });
                 }}
-                disabled={syncGoogleSheetsMutation.isPending || !googleSheetsUrl.trim()}
+                disabled={uploadCSVMutation.isPending || !googleSheetsUrl.trim()}
                 className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90 font-semibold gap-2"
               >
-                {syncGoogleSheetsMutation.isPending ? (
+                {uploadCSVMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
                   <Download className="w-4 h-4" />
