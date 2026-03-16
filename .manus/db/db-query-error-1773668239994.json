@@ -1,0 +1,13 @@
+{
+  "query": "CREATE TABLE IF NOT EXISTS `shiftRecords` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`shiftId` int NOT NULL,\n\t`markedActiveAt` timestamp NULL,\n\t`foundClean` boolean,\n\t`pendingTickets` json DEFAULT ('[]'),\n\t`completedAt` timestamp NULL,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\t`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,\n\tCONSTRAINT `shiftRecords_id` PRIMARY KEY(`id`)\n)",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2rHRjVQFC1V4kZS.root --database DipzcByYbNhFsYssknJcY6 --execute CREATE TABLE IF NOT EXISTS `shiftRecords` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`shiftId` int NOT NULL,\n\t`markedActiveAt` timestamp NULL,\n\t`foundClean` boolean,\n\t`pendingTickets` json DEFAULT ('[]'),\n\t`completedAt` timestamp NULL,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\t`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,\n\tCONSTRAINT `shiftRecords_id` PRIMARY KEY(`id`)\n)",
+  "returncode": 1,
+  "logs": [
+    "ERROR 1064 (42000) at line 1: You have an error in your SQL syntax; check the manual that corresponds to your TiDB version for the right syntax to use line 6 column 37 near \"'[]'),",
+    "\t`completedAt` timestamp NULL,",
+    "\t`createdAt` timestamp NOT NULL DEFAULT (now()),",
+    "\t`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,",
+    "\tCONSTRAINT `shiftRecords_id` PRIMARY KEY(`id`)",
+    ")\""
+  ]
+}

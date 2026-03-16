@@ -1,0 +1,9 @@
+{
+  "query": "CREATE TABLE IF NOT EXISTS `shifts` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`shiftDate` varchar(10) NOT NULL,\n\t`startTime` varchar(5) NOT NULL,\n\t`endTime` varchar(5) NOT NULL,\n\t`agentEmail` varchar(320) NOT NULL,\n\t`cedesTurn` boolean NOT NULL DEFAULT false,\n\t`cedesToEmail` varchar(320),\n\t`status` enum('pending','active','completed') NOT NULL DEFAULT 'pending',\n\t`adminNotes` text,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\t`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,\n\tCONSTRAINT `shifts_id` PRIMARY KEY(`id`)\n)",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2rHRjVQFC1V4kZS.root --database DipzcByYbNhFsYssknJcY6 --execute CREATE TABLE IF NOT EXISTS `shifts` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`shiftDate` varchar(10) NOT NULL,\n\t`startTime` varchar(5) NOT NULL,\n\t`endTime` varchar(5) NOT NULL,\n\t`agentEmail` varchar(320) NOT NULL,\n\t`cedesTurn` boolean NOT NULL DEFAULT false,\n\t`cedesToEmail` varchar(320),\n\t`status` enum('pending','active','completed') NOT NULL DEFAULT 'pending',\n\t`adminNotes` text,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\t`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,\n\tCONSTRAINT `shifts_id` PRIMARY KEY(`id`)\n)",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 724
+}

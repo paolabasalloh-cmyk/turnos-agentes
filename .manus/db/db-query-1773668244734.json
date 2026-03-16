@@ -1,0 +1,9 @@
+{
+  "query": "CREATE TABLE IF NOT EXISTS `shiftRecords` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`shiftId` int NOT NULL,\n\t`markedActiveAt` datetime DEFAULT NULL,\n\t`foundClean` tinyint(1) DEFAULT NULL,\n\t`pendingTickets` json,\n\t`completedAt` datetime DEFAULT NULL,\n\t`createdAt` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n\t`updatedAt` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n\tCONSTRAINT `shiftRecords_id` PRIMARY KEY(`id`)\n)",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway04.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2rHRjVQFC1V4kZS.root --database DipzcByYbNhFsYssknJcY6 --execute CREATE TABLE IF NOT EXISTS `shiftRecords` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`shiftId` int NOT NULL,\n\t`markedActiveAt` datetime DEFAULT NULL,\n\t`foundClean` tinyint(1) DEFAULT NULL,\n\t`pendingTickets` json,\n\t`completedAt` datetime DEFAULT NULL,\n\t`createdAt` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,\n\t`updatedAt` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n\tCONSTRAINT `shiftRecords_id` PRIMARY KEY(`id`)\n)",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 485
+}
