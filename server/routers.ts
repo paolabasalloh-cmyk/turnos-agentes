@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseCSVContent } from "./googleSheets";
+import { parseExcelFile } from "./googleSheets";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
@@ -155,14 +155,16 @@ const shiftsRouter = router({
     .input(
       z.object({
         pin: z.string(),
-        csvContent: z.string(),
+        fileContent: z.string(),
+        fileName: z.string(),
       })
     )
     .mutation(async ({ input }) => {
       if (input.pin !== ADMIN_PIN) throw new Error("PIN incorrecto");
       try {
-        const shifts = await parseCSVContent(input.csvContent);
-        if (shifts.length === 0) throw new Error("No se encontraron turnos en el CSV");
+        const fileBuffer = Buffer.from(input.fileContent, "base64");
+        const shifts = await parseExcelFile(fileBuffer, input.fileName);
+        if (shifts.length === 0) throw new Error("No se encontraron turnos en el archivo");
 
         let created = 0;
         for (const shift of shifts) {
@@ -176,7 +178,7 @@ const shiftsRouter = router({
           count: created,
         };
       } catch (error: any) {
-        throw new Error(`Error cargando CSV: ${error.message}`);
+        throw new Error(`Error cargando archivo: ${error.message}`);
       }
     }),
 });

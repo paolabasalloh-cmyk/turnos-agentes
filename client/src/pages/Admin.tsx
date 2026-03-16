@@ -452,19 +452,28 @@ export default function Admin() {
       <Dialog open={showGoogleSheets} onOpenChange={(v) => { setShowGoogleSheets(v); if (!v) setGoogleSheetsUrl(""); }}>
         <DialogContent className="bg-card border-border text-foreground max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold">Cargar turnos desde CSV</DialogTitle>
+            <DialogTitle className="text-xl font-bold">Cargar turnos desde Excel/CSV</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 mt-4">
             <div>
-              <Label className="text-muted-foreground text-xs uppercase tracking-wider mb-2 block">Contenido CSV *</Label>
-              <textarea
-                placeholder="Fecha,Día,Hora Inicio,Hora Fin,Agente Asignado,Cede Turno,Turno Cedido A,Tickets Pendientes\n2026-03-16,Lunes,09:00,10:00,agente@empresa.com,No,,"
-                value={googleSheetsUrl}
-                onChange={(e) => setGoogleSheetsUrl(e.target.value)}
-                className="bg-input border border-border text-foreground placeholder:text-muted-foreground/50 text-sm rounded-md p-3 w-full h-32 font-mono resize-none"
+              <Label className="text-muted-foreground text-xs uppercase tracking-wider mb-2 block">Selecciona tu archivo *</Label>
+              <input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const reader = new FileReader();
+                  reader.onload = (event) => {
+                    const content = event.target?.result as string;
+                    setGoogleSheetsUrl(content);
+                  };
+                  reader.readAsDataURL(file);
+                }}
+                className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-primary-foreground hover:file:bg-primary/90"
               />
               <p className="text-xs text-muted-foreground mt-2">
-                Copia el contenido de tu Google Sheets (Ctrl+A, Ctrl+C) y pégalo aquí. Debe incluir: Fecha, Día, Hora Inicio, Hora Fin, Agente Asignado, Cede Turno, Turno Cedido A, Tickets Pendientes.
+                Sube un archivo Excel (.xlsx, .xls) o CSV con las columnas: Fecha, Día, Hora Inicio, Hora Fin, Agente Asignado, Cede Turno, Turno Cedido A, Tickets Pendientes.
               </p>
             </div>
             <div className="flex gap-3 pt-2">
@@ -478,10 +487,12 @@ export default function Admin() {
               <Button
                 onClick={() => {
                   if (!googleSheetsUrl.trim()) {
-                    toast.error("Pega el contenido CSV");
+                    toast.error("Selecciona un archivo");
                     return;
                   }
-                  uploadCSVMutation.mutate({ pin: ADMIN_PIN, csvContent: googleSheetsUrl });
+                  const base64Content = googleSheetsUrl.split(',')[1] || googleSheetsUrl;
+                  const fileName = (document.querySelector('input[type="file"]') as HTMLInputElement)?.files?.[0]?.name || 'turnos.xlsx';
+                  uploadCSVMutation.mutate({ pin: ADMIN_PIN, fileContent: base64Content, fileName });
                 }}
                 disabled={uploadCSVMutation.isPending || !googleSheetsUrl.trim()}
                 className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90 font-semibold gap-2"

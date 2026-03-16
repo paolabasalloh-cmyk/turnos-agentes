@@ -1,7 +1,8 @@
 /**
- * Helper para parsear CSV pegado manualmente desde Google Sheets.
- * El usuario copia el contenido de su hoja de Google Sheets y lo pega en un textarea.
+ * Helper para parsear archivos Excel y CSV subidos.
  */
+
+import * as XLSX from "xlsx";
 
 export interface ParsedShift {
   shiftDate: string;
@@ -11,41 +12,6 @@ export interface ParsedShift {
   cedesTurn: boolean;
   cedesToEmail: string | null;
   adminNotes: string;
-}
-
-/**
- * Parsea CSV manualmente (simple pero funcional)
- */
-function parseCSV(csv: string): string[][] {
-  const lines = csv.split("\n").map(line => line.trim()).filter(line => line);
-  return lines.map(line => {
-    // Manejo simple de comillas en CSV
-    const result: string[] = [];
-    let current = "";
-    let inQuotes = false;
-
-    for (let i = 0; i < line.length; i++) {
-      const char = line[i];
-      const nextChar = line[i + 1];
-
-      if (char === '"') {
-        if (inQuotes && nextChar === '"') {
-          current += '"';
-          i++; // Skip next quote
-        } else {
-          inQuotes = !inQuotes;
-        }
-      } else if (char === "," && !inQuotes) {
-        result.push(current.trim());
-        current = "";
-      } else {
-        current += char;
-      }
-    }
-
-    result.push(current.trim());
-    return result;
-  });
 }
 
 /**
@@ -65,7 +31,7 @@ function normalizeEmail(email: string): string {
 /**
  * Parsea una fila del sheet a un turno
  */
-function parseRow(headers: string[], values: string[]): ParsedShift | null {
+function parseRow(headers: string[], values: any[]): ParsedShift | null {
   // Crear mapa de índices (case-insensitive)
   const normalize = (s: string) => s.toLowerCase().trim().replace(/\s+/g, "");
   const headerMap: Record<string, number> = {};
@@ -75,7 +41,11 @@ function parseRow(headers: string[], values: string[]): ParsedShift | null {
   });
 
   // Extraer valores por índice
-  const getVal = (key: string) => values[headerMap[normalize(key)]] || "";
+  const getVal = (key: string) => {
+    const idx = headerMap[normalize(key)];
+    const val = values[idx];
+    return val ? String(val).trim() : "";
+  };
 
   const fecha = getVal("fecha");
   const horaInicio = getVal("horainicio");
@@ -115,24 +85,35 @@ function parseRow(headers: string[], values: string[]): ParsedShift | null {
 }
 
 /**
- * Parsea CSV pegado manualmente
- * @param csvContent Contenido CSV pegado por el usuario
+ * Parsea un archivo Excel o CSV
+ * @param fileBuffer Buffer del archivo subido
+ * @param fileName Nombre del archivo (para detectar tipo)
  * @returns Array de turnos parseados
  */
-export async function parseCSVContent(csvContent: string): Promise<ParsedShift[]> {
+export async function parseExcelFile(fileBuffer: Buffer, fileName: string): Promise<ParsedShift[]> {
   try {
-    if (!csvContent || csvContent.trim().length === 0) {
-      throw new Error("El contenido CSV está vacío");
+    if (!fileBuffer || fileBuffer.length === 0) {
+      throw new Error("El archivo está vacío");
     }
 
-    const rows = parseCSV(csvContent);
+    // Leer el archivo con xlsx
+    const workbook = XLSX.read(fileBuffer, { type: "buffer" });
+    
+    // Obtener la primera hoja
+    const sheetName = workbook.SheetNames[0];
+    if (!sheetName) {
+      throw new Error("El archivo no contiene hojas");
+    }
 
-    if (rows.length < 2) {
-      throw new Error("El CSV debe tener al menos una fila de encabezados y una fila de datos");
+    const worksheet = workbook.Sheets[sheetName];
+    const data = XLSX.utils.sheet_to_json(worksheet, { header: 1 }) as any[][];
+
+    if (!data || data.length < 2) {
+      throw new Error("El archivo debe tener al menos una fila de encabezados y una fila de datos");
     }
 
     // Primera fila es el header
-    const headers = rows[0];
+    const headers = data[0].map((h: any) => String(h || "").trim());
     
     // Validar que tenga las columnas mínimas
     const normalize = (s: string) => s.toLowerCase().trim().replace(/\s+/g, "");
@@ -147,8 +128,8 @@ export async function parseCSVContent(csvContent: string): Promise<ParsedShift[]
 
     // Parsear filas de datos
     const shifts: ParsedShift[] = [];
-    for (let i = 1; i < rows.length; i++) {
-      const row = rows[i];
+    for (let i = 1; i < data.length; i++) {
+      const row = data[i];
       const shift = parseRow(headers, row);
       if (shift) {
         shifts.push(shift);
@@ -156,12 +137,17 @@ export async function parseCSVContent(csvContent: string): Promise<ParsedShift[]
     }
 
     if (shifts.length === 0) {
-      throw new Error("No se encontraron turnos válidos en el CSV. Verifica que los datos estén en el formato correcto");
+      throw new Error("No se encontraron turnos válidos en el archivo. Verifica que los datos estén en el formato correcto");
     }
 
     return shifts;
   } catch (error: any) {
-    console.error("[CSV Parser] Error:", error);
+    console.error("[Excel Parser] Error:", error);
     throw error;
   }
+}
+
+// Mantener la función antigua para compatibilidad
+export async function parseCSVContent(csvContent: string): Promise<ParsedShift[]> {
+  throw new Error("Por favor usa la carga de archivos en lugar de pegar CSV");
 }
