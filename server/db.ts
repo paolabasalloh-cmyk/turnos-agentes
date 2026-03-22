@@ -70,6 +70,13 @@ export async function getShiftsByAgent(email: string) {
   return db.select().from(shifts).where(eq(shifts.agentEmail, email)).orderBy(desc(shifts.shiftDate), shifts.startTime);
 }
 
+export async function getShiftsByWeek(startDate: string, endDate: string) {
+  const db = await getDb();
+  if (!db) return [];
+  const { gte, lte } = await import('drizzle-orm');
+  return db.select().from(shifts).where(and(gte(shifts.shiftDate, startDate), lte(shifts.shiftDate, endDate))).orderBy(shifts.shiftDate, shifts.startTime);
+}
+
 export async function getShiftById(id: number) {
   const db = await getDb();
   if (!db) return undefined;

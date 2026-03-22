@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Plus, Trash2, LogOut, Calendar, Clock, User, ShieldCheck, Loader2, Search, ChevronDown } from "lucide-react";
+import { Plus, Trash2, LogOut, Calendar, Clock, User, ShieldCheck, Loader2, Search, ChevronDown, FileDown, Pencil } from "lucide-react";
 import { useLocation } from "wouter";
 import { AGENTS, TIME_BLOCKS, ADMIN_PIN } from "@shared/constants";
 
@@ -94,12 +94,42 @@ export default function Admin() {
     onError: (e) => toast.error(e.message),
   });
 
+  const exportWeekQuery = trpc.shifts.exportWeek.useQuery(
+    { pin: ADMIN_PIN, date: filterDate },
+    { enabled: false }
+  );
+
   const handleNewShift = () => {
     setEditingId(null);
     setForm({ ...emptyForm, shiftDate: filterDate });
     setSelectedBlock(null);
     setAgentSearch("");
     setShowForm(true);
+  };
+
+  const handleExportWeek = async () => {
+    try {
+      const result = await exportWeekQuery.refetch();
+      if (result.data?.success && result.data?.data) {
+        const binaryString = atob(result.data.data);
+        const bytes = new Uint8Array(binaryString.length);
+        for (let i = 0; i < binaryString.length; i++) {
+          bytes[i] = binaryString.charCodeAt(i);
+        }
+        const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = result.data.fileName || "turnos.xlsx";
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        toast.success(`Exportados ${result.data.count} turnos`);
+      }
+    } catch (error: any) {
+      toast.error(error.message || "Error al exportar");
+    }
   };
 
   const handleSelectBlock = (block: { start: string; end: string }) => {
@@ -228,6 +258,14 @@ export default function Admin() {
             <Button onClick={handleNewShift} className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2">
               <Plus className="w-4 h-4" />
               <span>Nuevo turno</span>
+            </Button>
+            <Button onClick={handleExportWeek} disabled={exportWeekQuery.isLoading} variant="outline" className="border-primary/30 text-primary hover:bg-primary/10 gap-2">
+              {exportWeekQuery.isLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <FileDown className="w-4 h-4" />
+              )}
+              <span className="hidden sm:inline">Exportar Semana</span>
             </Button>
           </div>
         </div>
@@ -446,4 +484,4 @@ export default function Admin() {
   );
 }
 
-import { Pencil } from "lucide-react";
+

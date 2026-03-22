@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseExcelFile } from "./googleSheets";
+import { generateShiftsExcel, getWeekRange } from "./excelExport";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
@@ -15,6 +16,7 @@ import {
   getShiftRecord,
   upsertShiftRecord,
   getShiftRecordsByShiftIds,
+  getShiftsByWeek,
 } from "./db";
 
 const ADMIN_PIN = "admin2024";
@@ -179,6 +181,32 @@ const shiftsRouter = router({
         };
       } catch (error: any) {
         throw new Error(`Error cargando archivo: ${error.message}`);
+      }
+    }),
+
+  exportWeek: publicProcedure
+    .input(z.object({ pin: z.string(), date: z.string() }))
+    .query(async ({ input }) => {
+      if (input.pin !== ADMIN_PIN) throw new Error("PIN incorrecto");
+      try {
+        const { startDate, endDate } = getWeekRange(input.date);
+        const shifts = await getShiftsByWeek(startDate, endDate);
+        
+        if (shifts.length === 0) {
+          throw new Error("No hay turnos para esta semana");
+        }
+
+        const excelBuffer = generateShiftsExcel(shifts, startDate, endDate);
+        const base64 = excelBuffer.toString("base64");
+        
+        return {
+          success: true,
+          data: base64,
+          fileName: `Turnos_${startDate}_a_${endDate}.xlsx`,
+          count: shifts.length,
+        };
+      } catch (error: any) {
+        throw new Error(`Error exportando turnos: ${error.message}`);
       }
     }),
 });
