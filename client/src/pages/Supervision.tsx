@@ -1,243 +1,238 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { LogOut, Search, Filter, Clock, CheckCircle2, AlertCircle, User } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  CircleDot,
+} from "lucide-react";
 import { useLocation } from "wouter";
 
-function StatusBadge({ status }: { status: string }) {
-  const map: Record<string, { label: string; cls: string }> = {
-    pending: { label: "Pendiente", cls: "bg-amber-500/20 text-amber-300 border border-amber-500/30" },
-    active: { label: "En Turno", cls: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" },
-    completed: { label: "Completado", cls: "bg-blue-500/20 text-blue-300 border border-blue-500/30" },
-  };
-  const s = map[status] ?? map.pending;
-  return <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${s.cls}`}>{s.label}</span>;
-}
-
-function CleanStatusBadge({ foundClean }: { foundClean: boolean | null }) {
-  if (foundClean === null) return <span className="text-xs text-muted-foreground">Sin reportar</span>;
-  return (
-    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${
-      foundClean 
-        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" 
-        : "bg-red-500/20 text-red-300 border border-red-500/30"
-    }`}>
-      {foundClean ? <CheckCircle2 className="w-3 h-3" /> : <AlertCircle className="w-3 h-3" />}
-      {foundClean ? "Limpio" : "Con Pendientes"}
-    </span>
-  );
-}
-
 export default function Supervision() {
+  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0]);
   const [, setLocation] = useLocation();
-  const [filterDate, setFilterDate] = useState(new Date().toISOString().split("T")[0]);
-  const [searchAgent, setSearchAgent] = useState("");
-  const [filterStatus, setFilterStatus] = useState<"all" | "pending" | "active" | "completed">("all");
 
-  const { data: shifts = [], isLoading, refetch } = trpc.shifts.list.useQuery(
-    { date: filterDate, pin: "" },
-    { refetchInterval: 5000 } // Actualizar cada 5 segundos
-  );
+  const shiftsQuery = trpc.shifts.list.useQuery({ date: selectedDate, pin: "" }, { refetchInterval: 5000 });
+  const shifts = shiftsQuery.data || [];
 
-  // Filtrar turnos
-  const filteredShifts = shifts.filter((shift: any) => {
-    const matchesAgent = shift.agentEmail.toLowerCase().includes(searchAgent.toLowerCase());
-    const matchesStatus = filterStatus === "all" || shift.status === filterStatus;
-    return matchesAgent && matchesStatus;
-  });
+  const handlePreviousDay = () => {
+    const d = new Date(selectedDate);
+    d.setDate(d.getDate() - 1);
+    setSelectedDate(d.toISOString().split("T")[0]);
+  };
 
-  // Estadísticas
-  const stats = {
-    total: shifts.length,
-    active: shifts.filter((s: any) => s.status === "active").length,
-    completed: shifts.filter((s: any) => s.status === "completed").length,
-    pending: shifts.filter((s: any) => s.status === "pending").length,
-    withIssues: shifts.filter((s: any) => s.record?.foundClean === false).length,
+  const handleNextDay = () => {
+    const d = new Date(selectedDate);
+    d.setDate(d.getDate() + 1);
+    setSelectedDate(d.toISOString().split("T")[0]);
+  };
+
+  const handleToday = () => {
+    setSelectedDate(new Date().toISOString().split("T")[0]);
+  };
+
+  const formatDate = (dateStr: string) => {
+    const [year, month, day] = dateStr.split("-").map(Number);
+    const d = new Date(year, month - 1, day);
+    return d.toLocaleDateString("es-ES", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  };
+
+  const getStatusBadge = (status: string) => {
+    const map: Record<string, { label: string; color: string; icon: string }> = {
+      pending: { label: "Pendiente", color: "bg-amber-500/20 text-amber-300 border border-amber-500/30", icon: "●" },
+      active: { label: "En turno", color: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30", icon: "●" },
+      completed: { label: "Completado", color: "bg-blue-500/20 text-blue-300 border border-blue-500/30", icon: "✓" },
+    };
+    const s = map[status] || map.pending;
+    return { ...s };
+  };
+
+  const getCleanStatus = (foundClean: boolean | null) => {
+    if (foundClean === null) return { label: "-", color: "text-muted-foreground" };
+    if (foundClean === true) return { label: "Sí", color: "text-emerald-400" };
+    return { label: "No", color: "text-amber-400" };
   };
 
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <div className="border-b border-primary/20 bg-background/50 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4">
+      <header className="border-b border-border sticky top-0 z-40 bg-background/95 backdrop-blur-sm">
+        <div className="container max-w-7xl mx-auto px-4 py-6">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-3xl font-bold text-foreground">Supervisión de Turnos</h1>
-              <p className="text-muted-foreground text-sm mt-1">Monitoreo en tiempo real</p>
+              <h1 className="text-2xl font-bold text-foreground">Dashboard de Supervisión</h1>
+              <p className="text-sm text-muted-foreground">Monitoreo de turnos en tiempo real</p>
             </div>
             <Button
               onClick={() => setLocation("/")}
-              variant="ghost"
-              className="text-muted-foreground hover:text-foreground gap-2"
+              variant="outline"
+              className="border-border text-foreground hover:bg-secondary gap-2"
             >
-              <LogOut className="w-4 h-4" />
-              Salir
+              ← Volver
             </Button>
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* Main Content */}
-      <div className="container mx-auto px-4 py-8">
-        {/* Stats Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
-          <Card className="elegant-card">
-            <CardContent className="pt-6">
-              <div className="text-center">
-                <div className="text-3xl font-bold text-primary">{stats.total}</div>
-                <p className="text-xs text-muted-foreground mt-2">Turnos Totales</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="elegant-card">
-            <CardContent className="pt-6">
-              <div className="text-center">
-                <div className="text-3xl font-bold text-emerald-400">{stats.active}</div>
-                <p className="text-xs text-muted-foreground mt-2">En Turno</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="elegant-card">
-            <CardContent className="pt-6">
-              <div className="text-center">
-                <div className="text-3xl font-bold text-blue-400">{stats.completed}</div>
-                <p className="text-xs text-muted-foreground mt-2">Completados</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="elegant-card">
-            <CardContent className="pt-6">
-              <div className="text-center">
-                <div className="text-3xl font-bold text-amber-400">{stats.pending}</div>
-                <p className="text-xs text-muted-foreground mt-2">Pendientes</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="elegant-card">
-            <CardContent className="pt-6">
-              <div className="text-center">
-                <div className="text-3xl font-bold text-red-400">{stats.withIssues}</div>
-                <p className="text-xs text-muted-foreground mt-2">Con Pendientes</p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+      {/* Contenido principal */}
+      <main className="container max-w-7xl mx-auto px-4 py-8">
+        {/* Controles de fecha */}
+        <div className="flex items-center gap-4 mb-8 p-4 rounded-lg bg-secondary/30 border border-border">
+          <Button
+            onClick={handlePreviousDay}
+            variant="outline"
+            size="sm"
+            className="border-border"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
 
-        {/* Filtros */}
-        <div className="elegant-card p-6 mb-8">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex-1">
-              <label className="text-sm font-medium text-foreground/70 mb-2 block">Fecha</label>
+          <div className="flex-1">
+            <Label className="text-xs uppercase tracking-wider text-muted-foreground mb-2 block">
+              Fecha
+            </Label>
+            <div className="flex items-center gap-3">
               <Input
                 type="date"
-                value={filterDate}
-                onChange={(e) => setFilterDate(e.target.value)}
-                className="bg-background/50 border-primary/20"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="bg-input border-border text-foreground max-w-xs"
               />
-            </div>
-            <div className="flex-1">
-              <label className="text-sm font-medium text-foreground/70 mb-2 block">Buscar Agente</label>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  placeholder="Nombre o email..."
-                  value={searchAgent}
-                  onChange={(e) => setSearchAgent(e.target.value)}
-                  className="pl-10 bg-background/50 border-primary/20"
-                />
-              </div>
-            </div>
-            <div className="flex-1">
-              <label className="text-sm font-medium text-foreground/70 mb-2 block">Estado</label>
-              <select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value as any)}
-                className="w-full px-3 py-2 bg-background/50 border border-primary/20 rounded-md text-foreground text-sm"
-              >
-                <option value="all">Todos</option>
-                <option value="pending">Pendientes</option>
-                <option value="active">En Turno</option>
-                <option value="completed">Completados</option>
-              </select>
+              <span className="text-sm text-muted-foreground capitalize">
+                {formatDate(selectedDate)}
+              </span>
             </div>
           </div>
+
+          <Button
+            onClick={handleToday}
+            variant="outline"
+            size="sm"
+            className="border-border"
+          >
+            Hoy
+          </Button>
+
+          <Button
+            onClick={handleNextDay}
+            variant="outline"
+            size="sm"
+            className="border-border"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </Button>
         </div>
 
-        {/* Lista de Turnos */}
-        {isLoading ? (
-          <div className="space-y-4">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="elegant-card p-6 animate-pulse h-24" />
-            ))}
-          </div>
-        ) : filteredShifts.length === 0 ? (
-          <div className="text-center py-20">
-            <div className="w-16 h-16 rounded-full bg-muted/30 flex items-center justify-center mx-auto mb-4">
-              <Clock className="w-8 h-8 text-muted-foreground" />
+        {/* Tabla de turnos */}
+        <div className="rounded-lg border border-border overflow-hidden bg-card">
+          {shifts.length === 0 ? (
+            <div className="p-8 text-center text-muted-foreground">
+              <Clock className="w-8 h-8 mx-auto mb-2 opacity-50" />
+              <p>No hay turnos registrados para esta fecha</p>
             </div>
-            <p className="text-muted-foreground text-lg">No hay turnos para esta búsqueda</p>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {filteredShifts.map((shift: any) => (
-              <Card key={shift.id} className="elegant-card overflow-hidden">
-                <CardContent className="p-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 items-center">
-                    {/* Hora */}
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-1">Horario</p>
-                      <p className="font-semibold text-foreground">{shift.startTime} - {shift.endTime}</p>
-                    </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-secondary/50 border-b border-border">
+                  <tr>
+                    <th className="px-4 py-3 text-left font-semibold text-foreground">Hora Inicio</th>
+                    <th className="px-4 py-3 text-left font-semibold text-foreground">Hora Fin</th>
+                    <th className="px-4 py-3 text-left font-semibold text-foreground">Agente</th>
+                    <th className="px-4 py-3 text-center font-semibold text-foreground">Estado</th>
+                    <th className="px-4 py-3 text-center font-semibold text-foreground">¿Limpio?</th>
+                    <th className="px-4 py-3 text-left font-semibold text-foreground">Tickets Pendientes</th>
+                    <th className="px-4 py-3 text-left font-semibold text-foreground">Marcado Activo</th>
+                    <th className="px-4 py-3 text-left font-semibold text-foreground">Completado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shifts.map((shift: any, idx: number) => {
+                    const statusBadge = getStatusBadge(shift.status);
+                    const cleanStatus = getCleanStatus(shift.foundClean);
 
-                    {/* Agente */}
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-1">Agente</p>
-                      <p className="font-semibold text-foreground text-sm break-all">{shift.agentEmail.split("@")[0]}</p>
-                    </div>
+                    return (
+                      <tr
+                        key={shift.id}
+                        className={`border-b border-border hover:bg-secondary/20 transition-colors ${
+                          idx % 2 === 0 ? "bg-background/50" : "bg-secondary/10"
+                        }`}
+                      >
+                        <td className="px-4 py-3 font-mono text-foreground">{shift.startTime}</td>
+                        <td className="px-4 py-3 font-mono text-foreground">{shift.endTime}</td>
+                        <td className="px-4 py-3 text-foreground text-sm">{shift.agentEmail}</td>
+                        <td className="px-4 py-3 text-center">
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusBadge.color}`}>
+                            {statusBadge.icon} {statusBadge.label}
+                          </span>
+                        </td>
+                        <td className={`px-4 py-3 text-center font-semibold ${cleanStatus.color}`}>
+                          {cleanStatus.label}
+                        </td>
+                        <td className="px-4 py-3 text-foreground text-sm">
+                          {shift.pendingTickets && shift.pendingTickets.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {shift.pendingTickets.map((ticket: string) => (
+                                <span
+                                  key={ticket}
+                                  className="inline-flex px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-mono"
+                                >
+                                  #{ticket}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">-</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-foreground text-xs">
+                          {shift.markedActiveAt ? new Date(shift.markedActiveAt).toLocaleString("es-ES") : "-"}
+                        </td>
+                        <td className="px-4 py-3 text-foreground text-xs">
+                          {shift.completedAt ? new Date(shift.completedAt).toLocaleString("es-ES") : "-"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
 
-                    {/* Estado */}
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-1">Estado</p>
-                      <StatusBadge status={shift.status} />
-                    </div>
-
-                    {/* Limpio */}
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-1">Condición</p>
-                      <CleanStatusBadge foundClean={shift.record?.foundClean ?? null} />
-                    </div>
-
-                    {/* Tickets Pendientes */}
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-1">Tickets Pendientes</p>
-                      {shift.record?.pendingTickets && shift.record.pendingTickets.length > 0 ? (
-                        <Badge variant="secondary" className="bg-red-500/20 text-red-300 border-red-500/30">
-                          {shift.record.pendingTickets.length}
-                        </Badge>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">Ninguno</span>
-                      )}
-                    </div>
-
-                    {/* Detalles */}
-                    <div className="text-right">
-                      {shift.record?.pendingTickets && shift.record.pendingTickets.length > 0 && (
-                        <div className="text-xs text-muted-foreground">
-                          <p className="font-mono text-red-400">{shift.record.pendingTickets.join(", ")}</p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+        {/* Estadísticas */}
+        {shifts.length > 0 && (
+          <div className="grid grid-cols-4 gap-4 mt-8">
+            <div className="p-4 rounded-lg bg-secondary/30 border border-border">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Total Turnos</p>
+              <p className="text-2xl font-bold text-foreground">{shifts.length}</p>
+            </div>
+            <div className="p-4 rounded-lg bg-secondary/30 border border-border">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground mb-2">En Turno</p>
+              <p className="text-2xl font-bold text-emerald-400">
+                {shifts.filter((s: any) => s.status === "active").length}
+              </p>
+            </div>
+            <div className="p-4 rounded-lg bg-secondary/30 border border-border">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Completados</p>
+              <p className="text-2xl font-bold text-blue-400">
+                {shifts.filter((s: any) => s.status === "completed").length}
+              </p>
+            </div>
+            <div className="p-4 rounded-lg bg-secondary/30 border border-border">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Con Pendientes</p>
+              <p className="text-2xl font-bold text-amber-400">
+                {shifts.filter((s: any) => s.foundClean === false).length}
+              </p>
+            </div>
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }
