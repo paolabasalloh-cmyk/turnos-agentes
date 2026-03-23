@@ -2,6 +2,11 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
 
+// Mock de Google Sheets sync para evitar timeout en tests
+vi.mock("./_core/googleSheetsSync", () => ({
+  syncShiftToGoogleSheets: vi.fn().mockResolvedValue(true),
+}));
+
 // Mock de la base de datos
 vi.mock("./db", () => ({
   getAllShifts: vi.fn().mockResolvedValue([]),
@@ -54,6 +59,11 @@ vi.mock("./db", () => ({
   getShiftRecord: vi.fn().mockResolvedValue(null),
   upsertShiftRecord: vi.fn().mockResolvedValue(undefined),
   getShiftRecordsByShiftIds: vi.fn().mockResolvedValue([]),
+  getAllAgentEmails: vi.fn().mockResolvedValue(["agente@empresa.com"]),
+  getAllAgents: vi.fn().mockResolvedValue([]),
+  createAgent: vi.fn().mockResolvedValue({}),
+  deleteAgent: vi.fn().mockResolvedValue(undefined),
+  importAgentsFromCSV: vi.fn().mockResolvedValue({ created: 0, skipped: 0, errors: [] }),
   upsertUser: vi.fn(),
   getUserByOpenId: vi.fn(),
 }));

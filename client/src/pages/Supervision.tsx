@@ -142,8 +142,8 @@ export default function Supervision() {
               <table className="w-full text-sm">
                 <thead className="bg-secondary/50 border-b border-border">
                   <tr>
-                    <th className="px-4 py-3 text-left font-semibold text-foreground">Hora Inicio</th>
-                    <th className="px-4 py-3 text-left font-semibold text-foreground">Hora Fin</th>
+                    <th className="px-4 py-3 text-left font-semibold text-foreground">Hora Inicio UY</th>
+                    <th className="px-4 py-3 text-left font-semibold text-foreground">Hora Fin UY</th>
                     <th className="px-4 py-3 text-left font-semibold text-foreground">Agente</th>
                     <th className="px-4 py-3 text-center font-semibold text-foreground">Estado</th>
                     <th className="px-4 py-3 text-center font-semibold text-foreground">¿Limpio?</th>
