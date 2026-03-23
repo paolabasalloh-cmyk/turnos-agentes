@@ -238,11 +238,12 @@ const shiftsRouter = router({
       if (shift.agentEmail.toLowerCase() !== input.agentEmail.toLowerCase()) {
         throw new Error("Este turno no te pertenece");
       }
-      if (shift.status !== "active") {
-        throw new Error("Solo puedes ceder turnos que estan en turno");
+      if (shift.status !== "active" && shift.status !== "pending") {
+        throw new Error("Solo puedes ceder turnos pendientes o en turno");
       }
       
       const now = new Date();
+      const isPending = shift.status === "pending";
       
       // Marcar el turno original como cedido
       await updateShift(input.shiftId, {
@@ -251,17 +252,19 @@ const shiftsRouter = router({
       });
       
       // Crear nuevo turno para el agente que recibe
+      // Si el turno original era pending, el nuevo tambien sera pending
+      // Si el turno original era active, el nuevo sera active
       const newShift = await createShift({
         shiftDate: shift.shiftDate,
         startTime: shift.startTime,
         endTime: shift.endTime,
         agentEmail: input.cedesToEmail,
-        status: "active",
+        status: isPending ? "pending" : "active",
       });
       
-      // Marcar el nuevo turno como activo con la misma informacion inicial
+      // Si el turno original era active, copiar la informacion inicial
       const originalRecord = await getShiftRecord(input.shiftId);
-      if (originalRecord && newShift.insertId) {
+      if (!isPending && originalRecord && newShift.insertId) {
         await upsertShiftRecord(Number(newShift.insertId), {
           foundClean: originalRecord.foundClean,
           pendingTickets: originalRecord.pendingTickets,
@@ -269,15 +272,17 @@ const shiftsRouter = router({
         });
       }
       
-      // Sincronizar a Google Sheets
-      await syncShiftToGoogleSheets({
-        shiftDate: shift.shiftDate,
-        startTime: shift.startTime,
-        endTime: shift.endTime,
-        agentEmail: input.cedesToEmail,
-        status: "active",
-        markedActiveAt: now.toLocaleString("es-ES"),
-      });
+      // Sincronizar a Google Sheets solo si el turno era active
+      if (!isPending) {
+        await syncShiftToGoogleSheets({
+          shiftDate: shift.shiftDate,
+          startTime: shift.startTime,
+          endTime: shift.endTime,
+          agentEmail: input.cedesToEmail,
+          status: "active",
+          markedActiveAt: now.toLocaleString("es-ES"),
+        });
+      }
       
       return { success: true, newShiftId: newShift.insertId };
     }),

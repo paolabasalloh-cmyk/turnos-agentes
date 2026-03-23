@@ -68,6 +68,8 @@ function ShiftCard({ shift, agentEmail, onRefresh }: ShiftCardProps) {
   const [newTicket, setNewTicket] = useState("");
   const [wantsToCede, setWantsToCede] = useState(false);
   const [cedesToEmail, setCedesToEmail] = useState("");
+  const [showCedePendingModal, setShowCedePendingModal] = useState(false);
+  const [cedePendingEmail, setCedePendingEmail] = useState("");
 
   const utils = trpc.useUtils();
   const agentsQuery = trpc.shifts.getAgents.useQuery();
@@ -208,18 +210,27 @@ function ShiftCard({ shift, agentEmail, onRefresh }: ShiftCardProps) {
 
         {/* Botón para marcar turno activo (solo si está pendiente) */}
         {shift.status === "pending" && !showReport && (
-          <Button
-            onClick={() => markActiveMutation.mutate({ shiftId: shift.id, agentEmail })}
-            disabled={markActiveMutation.isPending}
-            className="w-full mt-3 bg-primary text-primary-foreground hover:bg-primary/90 font-semibold gap-2"
-          >
-            {markActiveMutation.isPending ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <CircleDot className="w-4 h-4" />
-            )}
-            Marcar que estoy en turno
-          </Button>
+          <div className="flex gap-2 mt-3">
+            <Button
+              onClick={() => markActiveMutation.mutate({ shiftId: shift.id, agentEmail })}
+              disabled={markActiveMutation.isPending}
+              className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90 font-semibold gap-2"
+            >
+              {markActiveMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <CircleDot className="w-4 h-4" />
+              )}
+              Marcar que estoy en turno
+            </Button>
+            <Button
+              onClick={() => setShowCedePendingModal(true)}
+              variant="outline"
+              className="flex-1 border-amber-500/30 text-amber-300 hover:bg-amber-500/10 font-semibold gap-2"
+            >
+              ⚠ Ceder turno
+            </Button>
+          </div>
         )}
 
         {/* Botón para finalizar turno (solo si está en turno y no hay formulario abierto) */}
@@ -407,6 +418,64 @@ function ShiftCard({ shift, agentEmail, onRefresh }: ShiftCardProps) {
                   Confirmar y continuar
                 </Button>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* Modal para ceder turno pending */}
+        {showCedePendingModal && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+            <div className="bg-background border border-border rounded-lg p-6 max-w-sm w-full mx-4 space-y-4">
+              <h3 className="text-lg font-semibold text-foreground">Ceder turno</h3>
+              <p className="text-sm text-muted-foreground">
+                Selecciona el agente que recibira este turno
+              </p>
+              <select
+                value={cedePendingEmail}
+                onChange={(e) => setCedePendingEmail(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-border bg-input text-foreground placeholder:text-muted-foreground/50"
+              >
+                <option value="">-- Selecciona un agente --</option>
+                {agents.filter((a: string) => a !== agentEmail).map((agent: string) => (
+                  <option key={agent} value={agent}>
+                    {agent}
+                  </option>
+                ))}
+              </select>
+              <div className="flex gap-2 pt-2">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setShowCedePendingModal(false);
+                    setCedePendingEmail("");
+                  }}
+                  className="flex-1 border-border text-foreground hover:bg-secondary"
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  onClick={() => {
+                    if (!cedePendingEmail) {
+                      toast.error("Selecciona un agente");
+                      return;
+                    }
+                    cedeMutation.mutate({
+                      shiftId: shift.id,
+                      agentEmail,
+                      cedesToEmail: cedePendingEmail,
+                    });
+                    setShowCedePendingModal(false);
+                    setCedePendingEmail("");
+                  }}
+                  disabled={cedeMutation.isPending || !cedePendingEmail}
+                  className="flex-1 bg-amber-600 text-white hover:bg-amber-700 font-semibold gap-2"
+                >
+                  {cedeMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : null}
+                  Ceder
+                </Button>
+              </div>
             </div>
           </div>
         )}
