@@ -18,7 +18,7 @@ export default function Supervision() {
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0]);
   const [, setLocation] = useLocation();
 
-  const shiftsQuery = trpc.shifts.list.useQuery({ date: selectedDate, pin: "" }, { refetchInterval: 5000 });
+  const shiftsQuery = trpc.shifts.supervision.useQuery({ date: selectedDate }, { refetchInterval: 5000 });
   const shifts = shiftsQuery.data || [];
 
   const handlePreviousDay = () => {

@@ -38,6 +38,31 @@ const shiftsRouter = router({
       }));
     }),
 
+  supervision: publicProcedure
+    .input(z.object({ date: z.string().optional() }))
+    .query(async ({ input }) => {
+      const shiftList = input.date
+        ? await getShiftsByDate(input.date)
+        : await getAllShifts();
+      const ids = shiftList.map((s) => s.id);
+      const records = await getShiftRecordsByShiftIds(ids);
+      return shiftList.map((s) => {
+        const record = records.find((r) => r.shiftId === s.id);
+        return {
+          id: s.id,
+          date: s.shiftDate,
+          startTime: s.startTime,
+          endTime: s.endTime,
+          agentEmail: s.agentEmail,
+          status: s.status,
+          foundClean: record?.foundClean ?? null,
+          pendingTickets: record?.pendingTickets ?? [],
+          markedActiveAt: record?.markedActiveAt ?? null,
+          completedAt: record?.completedAt ?? null,
+        };
+      });
+    }),
+
   create: publicProcedure
     .input(
       z.object({
