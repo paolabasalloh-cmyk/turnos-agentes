@@ -81,12 +81,21 @@ function ShiftCard({ shift, agentEmail, onRefresh }: ShiftCardProps) {
 
   const submitMutation = trpc.shifts.submitRecord.useMutation({
     onSuccess: () => {
-      toast.success("Reporte enviado correctamente");
+      toast.success("Turno iniciado. Ahora puedes trabajar.");
       utils.shifts.byAgent.invalidate();
       onRefresh();
       setShowReport(false);
       setFoundClean(null);
       setTickets([]);
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const finishMutation = trpc.shifts.finishShift.useMutation({
+    onSuccess: () => {
+      toast.success("Turno finalizado correctamente");
+      utils.shifts.byAgent.invalidate();
+      onRefresh();
     },
     onError: (e) => toast.error(e.message),
   });
@@ -192,6 +201,22 @@ function ShiftCard({ shift, agentEmail, onRefresh }: ShiftCardProps) {
               <CircleDot className="w-4 h-4" />
             )}
             Marcar que estoy en turno
+          </Button>
+        )}
+
+        {/* Botón para finalizar turno (solo si está en turno y no hay formulario abierto) */}
+        {shift.status === "active" && !showReport && (
+          <Button
+            onClick={() => finishMutation.mutate({ shiftId: shift.id, agentEmail })}
+            disabled={finishMutation.isPending}
+            className="w-full mt-3 bg-emerald-600 text-white hover:bg-emerald-700 font-semibold gap-2"
+          >
+            {finishMutation.isPending ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4" />
+            )}
+            Finalizar turno
           </Button>
         )}
 

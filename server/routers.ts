@@ -173,13 +173,35 @@ const shiftsRouter = router({
       if (shift.agentEmail.toLowerCase() !== input.agentEmail.toLowerCase()) {
         throw new Error("Este turno no te pertenece");
       }
-      const now = new Date();
+      // Solo guardar las respuestas iniciales, sin completar el turno
       await upsertShiftRecord(input.shiftId, {
         foundClean: input.foundClean,
         pendingTickets: input.pendingTickets,
-        completedAt: now,
       });
+      
+      return { success: true };
+    }),
+
+  finishShift: publicProcedure
+    .input(
+      z.object({
+        shiftId: z.number(),
+        agentEmail: z.string().email(),
+      })
+    )
+    .mutation(async ({ input }) => {
+      const shift = await getShiftById(input.shiftId);
+      if (!shift) throw new Error("Turno no encontrado");
+      if (shift.agentEmail.toLowerCase() !== input.agentEmail.toLowerCase()) {
+        throw new Error("Este turno no te pertenece");
+      }
+      if (shift.status !== "active") {
+        throw new Error("Solo puedes finalizar turnos que estan en turno");
+      }
+      const now = new Date();
+      const record = await getShiftRecord(input.shiftId);
       await updateShift(input.shiftId, { status: "completed" });
+      await upsertShiftRecord(input.shiftId, { completedAt: now });
       
       // Sincronizar a Google Sheets
       await syncShiftToGoogleSheets({
@@ -188,8 +210,8 @@ const shiftsRouter = router({
         endTime: shift.endTime,
         agentEmail: shift.agentEmail,
         status: "completed",
-        foundClean: input.foundClean,
-        pendingTickets: input.pendingTickets,
+        foundClean: record?.foundClean,
+        pendingTickets: record?.pendingTickets ?? [],
         completedAt: now.toLocaleString("es-ES"),
       });
       
