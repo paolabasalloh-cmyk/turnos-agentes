@@ -26,8 +26,6 @@ interface ShiftFormData {
   startTime: string;
   endTime: string;
   agentEmail: string;
-  cedesTurn: boolean;
-  cedesToEmail: string;
   adminNotes: string;
 }
 
@@ -36,8 +34,6 @@ const emptyForm: ShiftFormData = {
   startTime: "09:00",
   endTime: "10:00",
   agentEmail: "",
-  cedesTurn: false,
-  cedesToEmail: "",
   adminNotes: "",
 };
 
@@ -299,9 +295,6 @@ export default function Admin() {
                     <StatusBadge status={shift.status} />
                   </div>
                   <p className="text-sm text-muted-foreground">{shift.agentEmail}</p>
-                  {shift.cedesTurn && shift.cedesToEmail && (
-                    <p className="text-xs text-amber-300 mt-1">Cedido a: {shift.cedesToEmail}</p>
-                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   <Button
@@ -314,8 +307,6 @@ export default function Admin() {
                         startTime: shift.startTime,
                         endTime: shift.endTime,
                         agentEmail: shift.agentEmail,
-                        cedesTurn: shift.cedesTurn,
-                        cedesToEmail: shift.cedesToEmail || "",
                         adminNotes: shift.adminNotes || "",
                       });
                       setSelectedBlock({ start: shift.startTime, end: shift.endTime });
