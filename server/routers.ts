@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { parseExcelFile } from "./googleSheets";
 import { generateShiftsExcel, getWeekRange } from "./excelExport";
+import { syncShiftToGoogleSheets } from "./googleSheetsSync";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
@@ -115,8 +116,20 @@ const shiftsRouter = router({
       if (shift.status !== "pending") {
         throw new Error("El turno ya fue activado");
       }
+      const now = new Date();
       await updateShift(input.shiftId, { status: "active" });
-      await upsertShiftRecord(input.shiftId, { markedActiveAt: new Date() });
+      await upsertShiftRecord(input.shiftId, { markedActiveAt: now });
+      
+      // Sincronizar a Google Sheets
+      await syncShiftToGoogleSheets({
+        shiftDate: shift.shiftDate,
+        startTime: shift.startTime,
+        endTime: shift.endTime,
+        agentEmail: shift.agentEmail,
+        status: "active",
+        markedActiveAt: now.toLocaleString("es-ES"),
+      });
+      
       return { success: true };
     }),
 
@@ -135,12 +148,26 @@ const shiftsRouter = router({
       if (shift.agentEmail.toLowerCase() !== input.agentEmail.toLowerCase()) {
         throw new Error("Este turno no te pertenece");
       }
+      const now = new Date();
       await upsertShiftRecord(input.shiftId, {
         foundClean: input.foundClean,
         pendingTickets: input.pendingTickets,
-        completedAt: new Date(),
+        completedAt: now,
       });
       await updateShift(input.shiftId, { status: "completed" });
+      
+      // Sincronizar a Google Sheets
+      await syncShiftToGoogleSheets({
+        shiftDate: shift.shiftDate,
+        startTime: shift.startTime,
+        endTime: shift.endTime,
+        agentEmail: shift.agentEmail,
+        status: "completed",
+        foundClean: input.foundClean,
+        pendingTickets: input.pendingTickets,
+        completedAt: now.toLocaleString("es-ES"),
+      });
+      
       return { success: true };
     }),
 
