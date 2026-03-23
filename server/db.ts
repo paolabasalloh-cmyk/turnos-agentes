@@ -142,3 +142,29 @@ export async function getAllAgentEmails() {
   const allAgents = await db.select({ email: agents.email }).from(agents).where(eq(agents.active, true));
   return allAgents.map((a: any) => a.email).filter(Boolean).sort();
 }
+
+export async function getAllAgents() {
+  const db = await getDb();
+  if (!db) return [];
+  const allAgents = await db.select().from(agents).orderBy(agents.email);
+  return allAgents;
+}
+
+export async function createAgent(email: string, name?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(agents).values({ email, name, active: true });
+  return result;
+}
+
+export async function updateAgent(id: number, data: { name?: string; active?: boolean }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(agents).set(data).where(eq(agents.id, id));
+}
+
+export async function deleteAgent(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(agents).where(eq(agents.id, id));
+}

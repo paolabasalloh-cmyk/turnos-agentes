@@ -19,6 +19,10 @@ import {
   getShiftRecordsByShiftIds,
   getShiftsByWeek,
   getAllAgentEmails,
+  getAllAgents,
+  createAgent,
+  updateAgent,
+  deleteAgent,
 } from "./db";
 
 const ADMIN_PIN = "admin2024";
@@ -387,6 +391,37 @@ const shiftsRouter = router({
       } catch (error: any) {
         throw new Error(`Error sincronizando a Google Sheets: ${error.message}`);
       }
+    }),
+
+  listAgents: publicProcedure
+    .input(z.object({ pin: z.string() }))
+    .query(async ({ input }) => {
+      if (input.pin !== ADMIN_PIN) throw new Error("PIN incorrecto");
+      return await getAllAgents();
+    }),
+
+  createAgent: publicProcedure
+    .input(z.object({ pin: z.string(), email: z.string().email(), name: z.string().optional() }))
+    .mutation(async ({ input }) => {
+      if (input.pin !== ADMIN_PIN) throw new Error("PIN incorrecto");
+      await createAgent(input.email, input.name);
+      return { success: true };
+    }),
+
+  updateAgent: publicProcedure
+    .input(z.object({ pin: z.string(), id: z.number(), name: z.string().optional(), active: z.boolean().optional() }))
+    .mutation(async ({ input }) => {
+      if (input.pin !== ADMIN_PIN) throw new Error("PIN incorrecto");
+      await updateAgent(input.id, { name: input.name, active: input.active });
+      return { success: true };
+    }),
+
+  deleteAgent: publicProcedure
+    .input(z.object({ pin: z.string(), id: z.number() }))
+    .mutation(async ({ input }) => {
+      if (input.pin !== ADMIN_PIN) throw new Error("PIN incorrecto");
+      await deleteAgent(input.id);
+      return { success: true };
     }),
 });
 

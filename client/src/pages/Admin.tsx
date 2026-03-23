@@ -49,6 +49,9 @@ export default function Admin() {
   const [selectedBlock, setSelectedBlock] = useState<{ start: string; end: string } | null>(null);
   const [agentSearch, setAgentSearch] = useState("");
   const [showAgentDropdown, setShowAgentDropdown] = useState(false);
+  const [showAgentManager, setShowAgentManager] = useState(false);
+  const [newAgentEmail, setNewAgentEmail] = useState("");
+  const [newAgentName, setNewAgentName] = useState("");
 
   const utils = trpc.useUtils();
 
@@ -56,6 +59,29 @@ export default function Admin() {
     { pin: ADMIN_PIN, date: filterDate },
     { enabled: authenticated }
   );
+
+  const { data: agents = [] } = trpc.shifts.listAgents.useQuery(
+    { pin: ADMIN_PIN },
+    { enabled: authenticated }
+  );
+
+  const createAgentMutation = trpc.shifts.createAgent.useMutation({
+    onSuccess: () => {
+      toast.success("Agente creado correctamente");
+      utils.shifts.listAgents.invalidate();
+      setNewAgentEmail("");
+      setNewAgentName("");
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const deleteAgentMutation = trpc.shifts.deleteAgent.useMutation({
+    onSuccess: () => {
+      toast.success("Agente eliminado");
+      utils.shifts.listAgents.invalidate();
+    },
+    onError: (e) => toast.error(e.message),
+  });
 
   const createMutation = trpc.shifts.create.useMutation({
     onSuccess: () => {
@@ -229,6 +255,15 @@ export default function Admin() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowAgentManager(!showAgentManager)}
+              className="border-border text-foreground hover:bg-secondary gap-2"
+            >
+              <User className="w-4 h-4" />
+              <span className="hidden sm:inline">Gestionar Agentes</span>
+            </Button>
             <button
               onClick={() => setLocation("/")}
               className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
@@ -494,6 +529,93 @@ export default function Admin() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Agent Manager Modal */}
+      {showAgentManager && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-background border border-border rounded-lg max-w-2xl w-full max-h-[80vh] overflow-y-auto">
+            <div className="sticky top-0 bg-background border-b border-border p-6 flex items-center justify-between">
+              <h2 className="text-xl font-bold text-foreground">Gestionar Agentes</h2>
+              <button
+                onClick={() => setShowAgentManager(false)}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-6 space-y-6">
+              {/* Add new agent form */}
+              <div className="space-y-4 pb-6 border-b border-border">
+                <h3 className="font-semibold text-foreground">Agregar nuevo agente</h3>
+                <div className="space-y-3">
+                  <div>
+                    <Label className="text-muted-foreground text-xs uppercase tracking-wider mb-2 block">Correo electrónico *</Label>
+                    <Input
+                      type="email"
+                      placeholder="agente@empresa.com"
+                      value={newAgentEmail}
+                      onChange={(e) => setNewAgentEmail(e.target.value)}
+                      className="bg-input border-border text-foreground"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground text-xs uppercase tracking-wider mb-2 block">Nombre (opcional)</Label>
+                    <Input
+                      placeholder="Nombre del agente"
+                      value={newAgentName}
+                      onChange={(e) => setNewAgentName(e.target.value)}
+                      className="bg-input border-border text-foreground"
+                    />
+                  </div>
+                  <Button
+                    onClick={() => {
+                      if (!newAgentEmail) {
+                        toast.error("Ingresa un correo electrónico");
+                        return;
+                      }
+                      createAgentMutation.mutate({ pin: ADMIN_PIN, email: newAgentEmail, name: newAgentName || undefined });
+                    }}
+                    disabled={createAgentMutation.isPending || !newAgentEmail}
+                    className="w-full bg-primary text-primary-foreground hover:bg-primary/90 gap-2"
+                  >
+                    {createAgentMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                    Agregar Agente
+                  </Button>
+                </div>
+              </div>
+
+              {/* Agents list */}
+              <div className="space-y-3">
+                <h3 className="font-semibold text-foreground">Agentes ({agents.length})</h3>
+                {agents.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">No hay agentes registrados</p>
+                ) : (
+                  <div className="space-y-2">
+                    {agents.map((agent: any) => (
+                      <div key={agent.id} className="flex items-center justify-between p-3 bg-secondary/50 border border-border rounded-lg">
+                        <div>
+                          <p className="font-medium text-foreground">{agent.name || agent.email}</p>
+                          <p className="text-xs text-muted-foreground">{agent.email}</p>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => deleteAgentMutation.mutate({ pin: ADMIN_PIN, id: agent.id })}
+                          disabled={deleteAgentMutation.isPending}
+                          className="text-destructive hover:bg-destructive/10"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
