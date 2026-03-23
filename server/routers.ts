@@ -23,6 +23,7 @@ import {
   createAgent,
   updateAgent,
   deleteAgent,
+  importAgentsFromCSV,
 } from "./db";
 
 const ADMIN_PIN = "admin2024";
@@ -422,6 +423,14 @@ const shiftsRouter = router({
       if (input.pin !== ADMIN_PIN) throw new Error("PIN incorrecto");
       await deleteAgent(input.id);
       return { success: true };
+    }),
+
+  importAgents: publicProcedure
+    .input(z.object({ pin: z.string(), csvData: z.string() }))
+    .mutation(async ({ input }) => {
+      if (input.pin !== ADMIN_PIN) throw new Error("PIN incorrecto");
+      const result = await importAgentsFromCSV(input.csvData);
+      return result;
     }),
 });
 

@@ -168,3 +168,62 @@ export async function deleteAgent(id: number) {
   if (!db) throw new Error("Database not available");
   await db.delete(agents).where(eq(agents.id, id));
 }
+
+export async function importAgentsFromCSV(csvData: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const lines = csvData.trim().split('\n');
+  if (lines.length < 1) throw new Error("El archivo CSV está vacío");
+  
+  // Parse header
+  const header = lines[0].toLowerCase().split(',').map(h => h.trim());
+  const emailIndex = header.indexOf('email');
+  const nameIndex = header.indexOf('nombre') >= 0 ? header.indexOf('nombre') : header.indexOf('name');
+  
+  if (emailIndex === -1) {
+    throw new Error("El CSV debe contener una columna 'email'");
+  }
+  
+  const results = { created: 0, skipped: 0, errors: [] as string[] };
+  
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    
+    const values = line.split(',').map(v => v.trim());
+    const email = values[emailIndex];
+    const name = nameIndex >= 0 ? values[nameIndex] : undefined;
+    
+    if (!email) {
+      results.errors.push(`Fila ${i + 1}: email vacío`);
+      results.skipped++;
+      continue;
+    }
+    
+    // Validate email format
+    if (!email.includes('@')) {
+      results.errors.push(`Fila ${i + 1}: "${email}" no es un email válido`);
+      results.skipped++;
+      continue;
+    }
+    
+    try {
+      // Check if agent already exists
+      const existing = await db.select().from(agents).where(eq(agents.email, email));
+      if (existing.length > 0) {
+        results.errors.push(`Fila ${i + 1}: "${email}" ya existe`);
+        results.skipped++;
+        continue;
+      }
+      
+      await db.insert(agents).values({ email, name: name || undefined, active: true });
+      results.created++;
+    } catch (error: any) {
+      results.errors.push(`Fila ${i + 1}: ${error.message}`);
+      results.skipped++;
+    }
+  }
+  
+  return results;
+}

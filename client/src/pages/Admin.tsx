@@ -52,6 +52,9 @@ export default function Admin() {
   const [showAgentManager, setShowAgentManager] = useState(false);
   const [newAgentEmail, setNewAgentEmail] = useState("");
   const [newAgentName, setNewAgentName] = useState("");
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [importResults, setImportResults] = useState<any>(null);
+  const [showImportResults, setShowImportResults] = useState(false);
 
   const utils = trpc.useUtils();
 
@@ -79,6 +82,19 @@ export default function Admin() {
     onSuccess: () => {
       toast.success("Agente eliminado");
       utils.shifts.listAgents.invalidate();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const importAgentsMutation = trpc.shifts.importAgents.useMutation({
+    onSuccess: (data) => {
+      setImportResults(data);
+      setShowImportResults(true);
+      utils.shifts.listAgents.invalidate();
+      setCsvFile(null);
+      if (data.created > 0) {
+        toast.success(`${data.created} agente${data.created !== 1 ? "s" : ""} importado${data.created !== 1 ? "s" : ""}`);
+      }
     },
     onError: (e) => toast.error(e.message),
   });
@@ -545,6 +561,47 @@ export default function Admin() {
             </div>
 
             <div className="p-6 space-y-6">
+              {/* Import CSV section */}
+              <div className="space-y-4 pb-6 border-b border-border">
+                <h3 className="font-semibold text-foreground">Importar desde CSV</h3>
+                <p className="text-xs text-muted-foreground">Formato: email,nombre (nombre es opcional)</p>
+                <div className="space-y-3">
+                  <div className="border-2 border-dashed border-border rounded-lg p-4 text-center">
+                    <input
+                      type="file"
+                      accept=".csv"
+                      onChange={(e) => setCsvFile(e.target.files?.[0] || null)}
+                      className="hidden"
+                      id="csv-upload"
+                    />
+                    <label htmlFor="csv-upload" className="cursor-pointer">
+                      <div className="text-muted-foreground text-sm">
+                        {csvFile ? (
+                          <p className="font-medium text-foreground">{csvFile.name}</p>
+                        ) : (
+                          <p>Haz clic para seleccionar archivo CSV</p>
+                        )}
+                      </div>
+                    </label>
+                  </div>
+                  <Button
+                    onClick={async () => {
+                      if (!csvFile) {
+                        toast.error("Selecciona un archivo CSV");
+                        return;
+                      }
+                      const text = await csvFile.text();
+                      importAgentsMutation.mutate({ pin: ADMIN_PIN, csvData: text });
+                    }}
+                    disabled={importAgentsMutation.isPending || !csvFile}
+                    className="w-full bg-blue-600 text-white hover:bg-blue-700 gap-2"
+                  >
+                    {importAgentsMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileDown className="w-4 h-4" />}
+                    Importar CSV
+                  </Button>
+                </div>
+              </div>
+
               {/* Add new agent form */}
               <div className="space-y-4 pb-6 border-b border-border">
                 <h3 className="font-semibold text-foreground">Agregar nuevo agente</h3>
@@ -612,6 +669,45 @@ export default function Admin() {
                   </div>
                 )}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Import Results Modal */}
+      {showImportResults && importResults && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-background border border-border rounded-lg max-w-md w-full">
+            <div className="border-b border-border p-6">
+              <h2 className="text-xl font-bold text-foreground">Resultados de Importación</h2>
+            </div>
+            <div className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-4 text-center">
+                  <p className="text-2xl font-bold text-emerald-400">{importResults.created}</p>
+                  <p className="text-xs text-muted-foreground mt-1">Creados</p>
+                </div>
+                <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4 text-center">
+                  <p className="text-2xl font-bold text-amber-400">{importResults.skipped}</p>
+                  <p className="text-xs text-muted-foreground mt-1">Omitidos</p>
+                </div>
+              </div>
+              {importResults.errors && importResults.errors.length > 0 && (
+                <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-4 max-h-40 overflow-y-auto">
+                  <p className="text-xs font-semibold text-destructive mb-2">Errores:</p>
+                  <ul className="space-y-1">
+                    {importResults.errors.map((error: string, idx: number) => (
+                      <li key={idx} className="text-xs text-destructive/80">{error}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <Button
+                onClick={() => setShowImportResults(false)}
+                className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                Cerrar
+              </Button>
             </div>
           </div>
         </div>
