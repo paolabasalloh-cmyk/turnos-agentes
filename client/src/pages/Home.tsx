@@ -343,14 +343,24 @@ export default function Home() {
             <h1 className="text-2xl font-bold text-foreground">Gestión de Turnos</h1>
             <p className="text-sm text-muted-foreground">Portal de Agentes</p>
           </div>
-          <Button
-            onClick={handleAdminAccess}
-            variant="outline"
-            className="border-border text-foreground hover:bg-secondary gap-2"
-          >
-            <ShieldCheck className="w-4 h-4" />
-            Admin
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              onClick={() => setLocation("/supervision")}
+              variant="outline"
+              className="border-border text-foreground hover:bg-secondary gap-2"
+            >
+              <Clock className="w-4 h-4" />
+              Dashboard
+            </Button>
+            <Button
+              onClick={handleAdminAccess}
+              variant="outline"
+              className="border-border text-foreground hover:bg-secondary gap-2"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              Admin
+            </Button>
+          </div>
         </div>
       </header>
 
