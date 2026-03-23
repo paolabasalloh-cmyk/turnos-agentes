@@ -66,8 +66,12 @@ function ShiftCard({ shift, agentEmail, onRefresh }: ShiftCardProps) {
   const [foundClean, setFoundClean] = useState<boolean | null>(null);
   const [tickets, setTickets] = useState<string[]>([]);
   const [newTicket, setNewTicket] = useState("");
+  const [wantsToCede, setWantsToCede] = useState(false);
+  const [cedesToEmail, setCedesToEmail] = useState("");
 
   const utils = trpc.useUtils();
+  const agentsQuery = trpc.shifts.getAgents.useQuery();
+  const agents = agentsQuery.data || [];
 
   const markActiveMutation = trpc.shifts.markActive.useMutation({
     onSuccess: () => {
@@ -96,6 +100,20 @@ function ShiftCard({ shift, agentEmail, onRefresh }: ShiftCardProps) {
       toast.success("Turno finalizado correctamente");
       utils.shifts.byAgent.invalidate();
       onRefresh();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const cedeMutation = trpc.shifts.cedeShift.useMutation({
+    onSuccess: () => {
+      toast.success("Turno cedido correctamente");
+      utils.shifts.byAgent.invalidate();
+      onRefresh();
+      setShowReport(false);
+      setWantsToCede(false);
+      setCedesToEmail("");
+      setFoundClean(null);
+      setTickets([]);
     },
     onError: (e) => toast.error(e.message),
   });
@@ -295,6 +313,54 @@ function ShiftCard({ shift, agentEmail, onRefresh }: ShiftCardProps) {
               </div>
             )}
 
+            {/* Opción de ceder turno */}
+            <div>
+              <Label className="text-muted-foreground text-xs uppercase tracking-wider mb-2 block">
+                ¿Deseas ceder este turno a otro agente?
+              </Label>
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                <button
+                  onClick={() => { setWantsToCede(false); setCedesToEmail(""); }}
+                  className={`py-2.5 px-4 rounded-lg border text-sm font-medium transition-all ${
+                    !wantsToCede
+                      ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-300"
+                      : "border-border text-muted-foreground hover:border-emerald-500/30 hover:text-emerald-300"
+                  }`}
+                >
+                  ✓ No, continúo
+                </button>
+                <button
+                  onClick={() => setWantsToCede(true)}
+                  className={`py-2.5 px-4 rounded-lg border text-sm font-medium transition-all ${
+                    wantsToCede
+                      ? "bg-amber-500/20 border-amber-500/50 text-amber-300"
+                      : "border-border text-muted-foreground hover:border-amber-500/30 hover:text-amber-300"
+                  }`}
+                >
+                  ⚠ Sí, cedo el turno
+                </button>
+              </div>
+              {wantsToCede && (
+                <div className="mb-3">
+                  <Label className="text-muted-foreground text-xs uppercase tracking-wider mb-2 block">
+                    Selecciona el agente que recibirá el turno
+                  </Label>
+                  <select
+                    value={cedesToEmail}
+                    onChange={(e) => setCedesToEmail(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg border border-border bg-input text-foreground placeholder:text-muted-foreground/50"
+                  >
+                    <option value="">-- Selecciona un agente --</option>
+                    {agents.filter((a: string) => a !== agentEmail).map((agent: string) => (
+                      <option key={agent} value={agent}>
+                        {agent}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
             {/* Botones de acción */}
             <div className="flex gap-2 pt-2">
               <Button
@@ -308,16 +374,39 @@ function ShiftCard({ shift, agentEmail, onRefresh }: ShiftCardProps) {
               >
                 Cancelar
               </Button>
-              <Button
-                onClick={handleSubmitReport}
-                disabled={submitMutation.isPending || foundClean === null}
-                className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90 font-semibold gap-2"
-              >
-                {submitMutation.isPending ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : null}
-                Confirmar y continuar
-              </Button>
+              {wantsToCede ? (
+                <Button
+                  onClick={() => {
+                    if (!cedesToEmail) {
+                      toast.error("Selecciona un agente para ceder el turno");
+                      return;
+                    }
+                    cedeMutation.mutate({
+                      shiftId: shift.id,
+                      agentEmail,
+                      cedesToEmail,
+                    });
+                  }}
+                  disabled={cedeMutation.isPending || !cedesToEmail}
+                  className="flex-1 bg-amber-600 text-white hover:bg-amber-700 font-semibold gap-2"
+                >
+                  {cedeMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : null}
+                  Ceder turno
+                </Button>
+              ) : (
+                <Button
+                  onClick={handleSubmitReport}
+                  disabled={submitMutation.isPending || foundClean === null}
+                  className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90 font-semibold gap-2"
+                >
+                  {submitMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : null}
+                  Confirmar y continuar
+                </Button>
+              )}
             </div>
           </div>
         )}

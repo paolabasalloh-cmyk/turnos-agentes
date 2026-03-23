@@ -18,6 +18,7 @@ import {
   upsertShiftRecord,
   getShiftRecordsByShiftIds,
   getShiftsByWeek,
+  getAllAgentEmails,
 } from "./db";
 
 const ADMIN_PIN = "admin2024";
@@ -216,6 +217,69 @@ const shiftsRouter = router({
       });
       
       return { success: true };
+    }),
+
+  getAgents: publicProcedure
+    .query(async () => {
+      return await getAllAgentEmails();
+    }),
+
+  cedeShift: publicProcedure
+    .input(
+      z.object({
+        shiftId: z.number(),
+        agentEmail: z.string().email(),
+        cedesToEmail: z.string().email(),
+      })
+    )
+    .mutation(async ({ input }) => {
+      const shift = await getShiftById(input.shiftId);
+      if (!shift) throw new Error("Turno no encontrado");
+      if (shift.agentEmail.toLowerCase() !== input.agentEmail.toLowerCase()) {
+        throw new Error("Este turno no te pertenece");
+      }
+      if (shift.status !== "active") {
+        throw new Error("Solo puedes ceder turnos que estan en turno");
+      }
+      
+      const now = new Date();
+      
+      // Marcar el turno original como cedido
+      await updateShift(input.shiftId, {
+        cedesTurn: true,
+        cedesToEmail: input.cedesToEmail,
+      });
+      
+      // Crear nuevo turno para el agente que recibe
+      const newShift = await createShift({
+        shiftDate: shift.shiftDate,
+        startTime: shift.startTime,
+        endTime: shift.endTime,
+        agentEmail: input.cedesToEmail,
+        status: "active",
+      });
+      
+      // Marcar el nuevo turno como activo con la misma informacion inicial
+      const originalRecord = await getShiftRecord(input.shiftId);
+      if (originalRecord && newShift.insertId) {
+        await upsertShiftRecord(Number(newShift.insertId), {
+          foundClean: originalRecord.foundClean,
+          pendingTickets: originalRecord.pendingTickets,
+          markedActiveAt: now,
+        });
+      }
+      
+      // Sincronizar a Google Sheets
+      await syncShiftToGoogleSheets({
+        shiftDate: shift.shiftDate,
+        startTime: shift.startTime,
+        endTime: shift.endTime,
+        agentEmail: input.cedesToEmail,
+        status: "active",
+        markedActiveAt: now.toLocaleString("es-ES"),
+      });
+      
+      return { success: true, newShiftId: newShift.insertId };
     }),
 
   detail: publicProcedure

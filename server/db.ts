@@ -88,7 +88,7 @@ export async function createShift(data: InsertShift) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   const result = await db.insert(shifts).values(data);
-  return result;
+  return { insertId: (result as any)[0]?.insertId || (result as any).insertId };
 }
 
 export async function updateShift(id: number, data: Partial<InsertShift>) {
@@ -134,4 +134,11 @@ export async function getShiftRecordsByShiftIds(shiftIds: number[]) {
     if (r) results.push(r);
   }
   return results;
+}
+
+export async function getAllAgentEmails() {
+  const db = await getDb();
+  if (!db) return [];
+  const allShifts = await db.selectDistinct({ agentEmail: shifts.agentEmail }).from(shifts);
+  return allShifts.map((s: any) => s.agentEmail).filter(Boolean).sort();
 }
