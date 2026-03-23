@@ -510,7 +510,7 @@ export default function Home() {
     setLocation("/admin");
   };
 
-  const shifts = shiftsQuery.data || [];
+  const shifts = (shiftsQuery.data || []).filter((s: any) => !s.cedesTurn);
   const today = new Date().toISOString().split("T")[0];
 
   const todayShifts = shifts.filter((s: any) => s.shiftDate === today);

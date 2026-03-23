@@ -1,6 +1,6 @@
 import { eq, and, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, shifts, shiftRecords, InsertShift, InsertShiftRecord } from "../drizzle/schema";
+import { InsertUser, users, shifts, shiftRecords, InsertShift, InsertShiftRecord, agents } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -139,6 +139,6 @@ export async function getShiftRecordsByShiftIds(shiftIds: number[]) {
 export async function getAllAgentEmails() {
   const db = await getDb();
   if (!db) return [];
-  const allShifts = await db.selectDistinct({ agentEmail: shifts.agentEmail }).from(shifts);
-  return allShifts.map((s: any) => s.agentEmail).filter(Boolean).sort();
+  const allAgents = await db.select({ email: agents.email }).from(agents).where(eq(agents.active, true));
+  return allAgents.map((a: any) => a.email).filter(Boolean).sort();
 }

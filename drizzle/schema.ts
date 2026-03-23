@@ -74,3 +74,18 @@ export const shiftRecords = mysqlTable("shiftRecords", {
 
 export type ShiftRecord = typeof shiftRecords.$inferSelect;
 export type InsertShiftRecord = typeof shiftRecords.$inferInsert;
+
+/**
+ * Tabla de agentes: lista de agentes disponibles para asignar turnos
+ */
+export const agents = mysqlTable("agents", {
+  id: int("id").autoincrement().primaryKey(),
+  email: varchar("email", { length: 320 }).notNull().unique(),
+  name: varchar("name", { length: 255 }),
+  active: boolean("active").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Agent = typeof agents.$inferSelect;
+export type InsertAgent = typeof agents.$inferInsert;
