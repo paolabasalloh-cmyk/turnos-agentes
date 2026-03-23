@@ -1,0 +1,1 @@
+ALTER TABLE `shifts` MODIFY COLUMN `status` enum('pending','active','completed','cedido') NOT NULL DEFAULT 'pending';

@@ -48,6 +48,7 @@ export default function Supervision() {
       pending: { label: "Pendiente", color: "bg-amber-500/20 text-amber-300 border border-amber-500/30", icon: "●" },
       active: { label: "En turno", color: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30", icon: "●" },
       completed: { label: "Completado", color: "bg-blue-500/20 text-blue-300 border border-blue-500/30", icon: "✓" },
+      cedido: { label: "Cedido", color: "bg-purple-500/20 text-purple-300 border border-purple-500/30", icon: "→" },
     };
     const s = map[status] || map.pending;
     return { ...s };
@@ -207,7 +208,7 @@ export default function Supervision() {
 
         {/* Estadísticas */}
         {shifts.length > 0 && (
-          <div className="grid grid-cols-4 gap-4 mt-8">
+          <div className="grid grid-cols-5 gap-4 mt-8">
             <div className="p-4 rounded-lg bg-secondary/30 border border-border">
               <p className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Total Turnos</p>
               <p className="text-2xl font-bold text-foreground">{shifts.length}</p>
@@ -228,6 +229,12 @@ export default function Supervision() {
               <p className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Con Pendientes</p>
               <p className="text-2xl font-bold text-amber-400">
                 {shifts.filter((s: any) => s.foundClean === false).length}
+              </p>
+            </div>
+            <div className="p-4 rounded-lg bg-secondary/30 border border-border">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Cedidos</p>
+              <p className="text-2xl font-bold text-purple-400">
+                {shifts.filter((s: any) => s.status === "cedido").length}
               </p>
             </div>
           </div>

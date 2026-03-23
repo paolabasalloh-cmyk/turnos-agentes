@@ -106,7 +106,7 @@ const shiftsRouter = router({
         cedesTurn: z.boolean().optional(),
         cedesToEmail: z.string().email().optional().nullable(),
         adminNotes: z.string().optional().nullable(),
-        status: z.enum(["pending", "active", "completed"]).optional(),
+        status: z.enum(["pending", "active", "completed", "cedido"]).optional(),
       })
     )
     .mutation(async ({ input }) => {
@@ -254,6 +254,7 @@ const shiftsRouter = router({
       await updateShift(input.shiftId, {
         cedesTurn: true,
         cedesToEmail: input.cedesToEmail,
+        status: "cedido",
       });
       
       // Crear nuevo turno para el agente que recibe

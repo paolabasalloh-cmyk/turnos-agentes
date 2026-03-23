@@ -44,7 +44,7 @@ export const shifts = mysqlTable("shifts", {
   /** Correo del agente al que se cede el turno (opcional) */
   cedesToEmail: varchar("cedesToEmail", { length: 320 }),
   /** Estado del turno */
-  status: mysqlEnum("status", ["pending", "active", "completed"]).default("pending").notNull(),
+  status: mysqlEnum("status", ["pending", "active", "completed", "cedido"]).default("pending").notNull(),
   /** Observaciones del administrador */
   adminNotes: text("adminNotes"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
