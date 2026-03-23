@@ -236,6 +236,42 @@ const shiftsRouter = router({
         throw new Error(`Error exportando turnos: ${error.message}`);
       }
     }),
+
+  syncToGoogleSheets: publicProcedure
+    .input(z.object({ pin: z.string() }))
+    .mutation(async ({ input }) => {
+      if (input.pin !== ADMIN_PIN) throw new Error("PIN incorrecto");
+      try {
+        const shifts = await getAllShifts();
+        const ids = shifts.map((s) => s.id);
+        const records = await getShiftRecordsByShiftIds(ids);
+        
+        let synced = 0;
+        for (const shift of shifts) {
+          const record = records.find((r) => r.shiftId === shift.id);
+          await syncShiftToGoogleSheets({
+            shiftDate: shift.shiftDate,
+            startTime: shift.startTime,
+            endTime: shift.endTime,
+            agentEmail: shift.agentEmail,
+            status: shift.status as "pending" | "active" | "completed",
+            foundClean: record?.foundClean ?? null,
+            pendingTickets: record?.pendingTickets ?? [],
+            markedActiveAt: record?.markedActiveAt?.toLocaleString("es-ES"),
+            completedAt: record?.completedAt?.toLocaleString("es-ES"),
+          });
+          synced++;
+        }
+        
+        return {
+          success: true,
+          message: `Se sincronizaron ${synced} turno${synced !== 1 ? "s" : ""} a Google Sheets`,
+          count: synced,
+        };
+      } catch (error: any) {
+        throw new Error(`Error sincronizando a Google Sheets: ${error.message}`);
+      }
+    }),
 });
 
 export const appRouter = router({

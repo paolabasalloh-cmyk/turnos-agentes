@@ -95,12 +95,27 @@ export default function Admin() {
     { enabled: false }
   );
 
+  const syncGoogleSheetsMutation = trpc.shifts.syncToGoogleSheets.useMutation({
+    onSuccess: (data) => {
+      toast.success(data.message);
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
   const handleNewShift = () => {
     setEditingId(null);
     setForm({ ...emptyForm, shiftDate: filterDate });
     setSelectedBlock(null);
     setAgentSearch("");
     setShowForm(true);
+  };
+
+  const handleSyncGoogleSheets = async () => {
+    try {
+      await syncGoogleSheetsMutation.mutateAsync({ pin: ADMIN_PIN });
+    } catch (error) {
+      console.error("Error sincronizando:", error);
+    }
   };
 
   const handleExportWeek = async () => {
@@ -262,6 +277,14 @@ export default function Admin() {
                 <FileDown className="w-4 h-4" />
               )}
               <span className="hidden sm:inline">Exportar Semana</span>
+            </Button>
+            <Button onClick={handleSyncGoogleSheets} disabled={syncGoogleSheetsMutation.isPending} variant="outline" className="border-primary/30 text-primary hover:bg-primary/10 gap-2">
+              {syncGoogleSheetsMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <FileDown className="w-4 h-4" />
+              )}
+              <span className="hidden sm:inline">Sincronizar Drive</span>
             </Button>
           </div>
         </div>
